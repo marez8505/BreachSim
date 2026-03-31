@@ -1,0 +1,293 @@
+{
+  "tactic": "Persistence",
+  "tactic_id": "TA0003",
+  "attacks": [
+    {
+      "id": "BSIM-PE-001",
+      "name": "Registry Run Key Persistence",
+      "description": "Adds a malicious executable path to HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run or HKLM equivalent to achieve persistence across reboots without elevated privileges.",
+      "mitre_technique": "T1547.001",
+      "mitre_technique_name": "Boot or Logon Autostart Execution: Registry Run Keys",
+      "severity": "medium",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".exe", ".dll", ".bat"],
+        "network": [],
+        "process": ["reg.exe add HKCU\\...\\Run", "New process spawning at logon from unusual path"],
+        "registry": ["HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", "HKLM\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"],
+        "event_ids": [13, 4688, 4657]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "registry_protection", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Registry modification to Run keys by non-system processes", "effectiveness": 80},
+        "edr": {"rule": "Suspicious registry autorun key modification", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Monitor registry Run keys via Sysmon EventID 13",
+          "Use Autoruns (SysInternals) baseline to detect unauthorized entries",
+          "Restrict registry write access via Group Policy"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:Sysmon EventCode=13 TargetObject=*\\Run\\* | where Image NOT IN (known_good_list)`",
+          "CrowdStrike": "Enable 'Registry Persistence' behavioral detection",
+          "Microsoft Sentinel": "Use analytic rule 'Registry Run Keys Modification for Persistence'",
+          "Elastic": "Detection rule: 'Startup or Run Key Registry Modification'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PE-002",
+      "name": "Malicious Windows Service Installation",
+      "description": "Creates a new Windows service pointing to a malicious executable or DLL. Services run as SYSTEM by default and survive reboots, providing elevated and persistent access.",
+      "mitre_technique": "T1543.003",
+      "mitre_technique_name": "Create or Modify System Process: Windows Service",
+      "severity": "high",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".exe", ".dll"],
+        "network": [],
+        "process": ["sc.exe create", "New-Service PowerShell command", "services.exe spawning unexpected process"],
+        "registry": ["HKLM\\SYSTEM\\CurrentControlSet\\Services\\<new_service>"],
+        "event_ids": [7045, 7036, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "New service installed (EventID 7045) with suspicious binary path", "effectiveness": 85},
+        "edr": {"rule": "Service installation by non-admin or from writable directory", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Monitor EventID 7045 for new service installations",
+          "Restrict service creation permissions to administrators",
+          "Use WDAC to prevent execution of unsigned service binaries"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=7045 | where ServiceFileName NOT LIKE 'C:\\Windows\\%'`",
+          "CrowdStrike": "Enable 'Malicious Service Installation' prevention indicator",
+          "Microsoft Defender": "Enable Tamper Protection to prevent malicious service creation",
+          "Elastic": "Detection rule: 'New Windows Service Installed'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PE-003",
+      "name": "Scheduled Task for Persistent Execution",
+      "description": "Creates a scheduled task that executes a payload on a trigger (logon, periodic, system event). Scheduled tasks are frequently used by malware for both execution and persistence.",
+      "mitre_technique": "T1053.005",
+      "mitre_technique_name": "Scheduled Task/Job: Scheduled Task",
+      "severity": "medium",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".xml", ".bat", ".ps1"],
+        "network": [],
+        "process": ["schtasks.exe /create", "taskeng.exe", "New task XML in System32\\Tasks"],
+        "registry": [],
+        "event_ids": [4698, 4702, 4700]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 55},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Scheduled task creation or modification event", "effectiveness": 80},
+        "edr": {"rule": "Scheduled task pointing to suspicious executable or script", "effectiveness": 80},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Audit all scheduled tasks regularly",
+          "Monitor %SystemRoot%\\System32\\Tasks\\ for new XML files",
+          "Restrict task creation via Group Policy"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4698 | rex field=TaskContent '<Command>(?P<cmd>[^<]+)' | where cmd LIKE '%temp%' OR cmd LIKE '%appdata%'`",
+          "CrowdStrike": "Enable 'Scheduled Task Persistence' behavioral detection",
+          "Microsoft Defender": "Monitor task scheduler via Microsoft Defender for Endpoint advanced hunting",
+          "Carbon Black": "Watchlist: Process creation from taskeng.exe with suspicious binary path"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PE-004",
+      "name": "WMI Event Subscription Persistence",
+      "description": "Creates a permanent WMI event subscription (EventFilter + EventConsumer + Binding) that executes a payload when triggered by a system event. Very stealthy as it leaves no files on disk.",
+      "mitre_technique": "T1546.003",
+      "mitre_technique_name": "Event Triggered Execution: Windows Management Instrumentation Event Subscription",
+      "severity": "high",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["wmiprvse.exe spawning unexpected process", "scrcons.exe execution"],
+        "registry": [],
+        "event_ids": [19, 20, 21, 5857, 5858, 5859, 5860, 5861]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 60},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "WMI EventFilter/Consumer creation (Sysmon 19/20/21)", "effectiveness": 85},
+        "edr": {"rule": "WMI permanent subscription creation", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy Sysmon with WMI subscription logging (EventIDs 19, 20, 21)",
+          "Audit existing WMI subscriptions with Get-WMIObject",
+          "Restrict WMI namespace access via ACLs"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:Sysmon EventCode IN (19, 20, 21) | where Consumer LIKE '%Script%' OR Consumer LIKE '%Process%'`",
+          "CrowdStrike": "Enable 'WMI Persistence' and 'WMI Event Subscription' detections",
+          "Microsoft Sentinel": "Analytic rule: 'WMI Event Subscription'",
+          "Elastic": "Detection rule: 'Suspicious WMI Event Subscription Created'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PE-005",
+      "name": "DLL Side-Loading via Trusted Application",
+      "description": "Places a malicious DLL with the same name as a DLL expected by a legitimate trusted application. When the trusted app loads, it executes the attacker's code instead.",
+      "mitre_technique": "T1574.002",
+      "mitre_technique_name": "Hijack Execution Flow: DLL Side-Loading",
+      "severity": "high",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".dll"],
+        "network": ["Trusted application making unexpected outbound connection"],
+        "process": ["Trusted application loading DLL from unexpected path"],
+        "registry": [],
+        "event_ids": [7, 1, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "DLL loaded from user-writable directory by signed application", "effectiveness": 65},
+        "edr": {"rule": "Unsigned DLL loaded by signed process from suspicious path", "effectiveness": 80},
+        "ndr": {"rule": "Known trusted application making unexpected external connections", "effectiveness": 55}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable DLL Safe Search Order enforcement",
+          "Monitor DLL load events (Sysmon EventID 7) for unsigned DLLs",
+          "Use WDAC or AppLocker to enforce DLL signing requirements"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=7 Signed=false | where Image IN (trusted_apps_list)`",
+          "CrowdStrike": "Enable 'DLL Side-Loading Behavior' in prevention policies",
+          "Microsoft Defender": "Enable Exploit Protection DLL verification",
+          "Carbon Black": "Watchlist: Unsigned DLL loading from user profile directories"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PE-006",
+      "name": "Boot Record Modification (Bootkit)",
+      "description": "Modifies the Master Boot Record (MBR) or Volume Boot Record (VBR) to execute malicious code before the OS loads, achieving extreme persistence that survives OS reinstall.",
+      "mitre_technique": "T1542.003",
+      "mitre_technique_name": "Pre-OS Boot: Bootkit",
+      "severity": "critical",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["Privileged disk write process accessing raw device", "Unexpected process accessing \\\\.\\PhysicalDrive0"],
+        "registry": [],
+        "event_ids": [4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "rootkit_detection", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Process accessing raw disk device path", "effectiveness": 60},
+        "edr": {"rule": "Raw disk write detected from user-mode process", "effectiveness": 75},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Secure Boot in UEFI/BIOS",
+          "Enable TPM-backed Measured Boot",
+          "Deploy endpoint protection with bootkit detection"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=9 Device=*PhysicalDrive*`",
+          "CrowdStrike": "Enable 'Boot Record Tampering' prevention in sensor policy",
+          "Microsoft Defender": "Enable Secure Boot and UEFI scan support in Defender",
+          "Elastic": "Detection rule: 'Potential MBR Overwrite via Bootkit'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PE-007",
+      "name": "SSH Authorized Keys Backdoor (Linux)",
+      "description": "Attacker appends their own SSH public key to ~/.ssh/authorized_keys on a compromised Linux system, enabling persistent passwordless SSH access.",
+      "mitre_technique": "T1098.004",
+      "mitre_technique_name": "Account Manipulation: SSH Authorized Keys",
+      "severity": "high",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": ["SSH connection from new IP using key auth"],
+        "process": ["echo >> ~/.ssh/authorized_keys", "chmod 600 authorized_keys"],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 40},
+        "endpoint_av": {"capability": "file_integrity_monitoring", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Modification of authorized_keys file (auditd)", "effectiveness": 80},
+        "edr": {"rule": "File write to ~/.ssh/authorized_keys", "effectiveness": 75},
+        "ndr": {"rule": "SSH key-based auth from new source IP", "effectiveness": 60}
+      },
+      "remediation": {
+        "immediate": [
+          "Monitor authorized_keys files with FIM (File Integrity Monitoring)",
+          "Configure auditd rules to alert on SSH key file modifications",
+          "Restrict SSH key management to configuration management tools"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=linux_audit type=PATH name=*authorized_keys nametype=NORMAL`",
+          "CrowdStrike": "Enable Linux file monitoring for SSH configuration files",
+          "OSSEC/Wazuh": "FIM rule: Monitor /home/*/.ssh/authorized_keys and /root/.ssh/authorized_keys",
+          "Elastic": "Detection rule: 'SSH Authorized Keys File Modification'"
+        }
+      }
+    }
+  ]
+}

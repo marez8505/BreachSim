@@ -1,0 +1,292 @@
+{
+  "tactic": "Defense Evasion",
+  "tactic_id": "TA0005",
+  "attacks": [
+    {
+      "id": "BSIM-DE-001",
+      "name": "Disable Windows Defender via PowerShell",
+      "description": "Uses Set-MpPreference or registry modifications to disable Windows Defender real-time protection, exclusions, and scan settings prior to payload deployment.",
+      "mitre_technique": "T1562.001",
+      "mitre_technique_name": "Impair Defenses: Disable or Modify Tools",
+      "severity": "high",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["powershell.exe Set-MpPreference -DisableRealtimeMonitoring $true", "reg add HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender /v DisableAntiSpyware"],
+        "registry": ["HKLM\\SOFTWARE\\Policies\\Microsoft\\Windows Defender\\DisableAntiSpyware"],
+        "event_ids": [5001, 5004, 4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "tamper_protection", "effectiveness": 85},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Windows Defender disabled event (EventID 5001/5004)", "effectiveness": 90},
+        "edr": {"rule": "Antivirus product disabled or tampered", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Tamper Protection in Windows Security settings",
+          "Alert on EventID 5001 (Defender disabled) as P1 incident",
+          "Use Group Policy to enforce Defender settings and prevent local override"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode IN (5001, 5004, 5007) | eval severity=5`",
+          "CrowdStrike": "Enable 'Antivirus Product Tampering' detection",
+          "Microsoft Defender": "Enable Tamper Protection via Intune or Group Policy — cannot be disabled locally when enabled",
+          "Elastic": "Detection rule: 'Windows Defender Disabled via Registry Modification'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DE-002",
+      "name": "Event Log Clearing",
+      "description": "Clears Windows Security, System, and Application event logs to remove evidence of attacker activity. Often one of the final steps in an attack before exfiltration.",
+      "mitre_technique": "T1070.001",
+      "mitre_technique_name": "Indicator Removal: Clear Windows Event Logs",
+      "severity": "high",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["wevtutil.exe cl Security", "Clear-EventLog PowerShell command", "EventID 1102 (Security log cleared)"],
+        "registry": [],
+        "event_ids": [1102, 104, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 50},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Event log cleared (EventID 1102 or 104)", "effectiveness": 90},
+        "edr": {"rule": "wevtutil or Clear-EventLog execution", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Forward logs to remote SIEM in real-time (logs cannot be cleared after forwarding)",
+          "Alert on EventID 1102 as immediate high-priority incident",
+          "Restrict wevtutil.exe and Clear-EventLog via AppLocker"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode IN (1102, 104) | eval priority='critical'`",
+          "CrowdStrike": "Enable 'Event Log Cleared' detection as prevention indicator",
+          "Microsoft Sentinel": "Built-in analytic rule: 'Security Event Log Cleared'",
+          "Elastic": "Detection rule: 'Security Log was Cleared'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DE-003",
+      "name": "Process Masquerading (Fake svchost.exe)",
+      "description": "Renames malware executable to svchost.exe, lsass.exe, or other trusted Windows process names and places it in a non-standard directory to blend in with legitimate processes.",
+      "mitre_technique": "T1036.005",
+      "mitre_technique_name": "Masquerading: Match Legitimate Name or Location",
+      "severity": "medium",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".exe"],
+        "network": [],
+        "process": ["svchost.exe running from C:\\Temp\\ or %AppData%", "Process with system name but wrong parent"],
+        "registry": [],
+        "event_ids": [4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "System process name running from non-standard path", "effectiveness": 80},
+        "edr": {"rule": "Process name/path mismatch for known system executables", "effectiveness": 90},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy Sysmon with hash and signature checks for process creation",
+          "Alert on known system binary names executing from non-standard paths",
+          "Implement baseline of expected parent-child process relationships"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 Image=*svchost.exe | where NOT (Image LIKE 'C:\\Windows\\System32\\%' OR Image LIKE 'C:\\Windows\\SysWOW64\\%')`",
+          "CrowdStrike": "Enable 'Process Masquerading' behavioral prevention",
+          "Microsoft Defender": "Defender for Endpoint alert: 'Suspicious process running from unusual location'",
+          "Carbon Black": "Watchlist: svchost.exe, lsass.exe from non-System32 paths"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DE-004",
+      "name": "Process Injection via CreateRemoteThread",
+      "description": "Injects shellcode into a legitimate process (e.g., explorer.exe, svchost.exe) using VirtualAllocEx, WriteProcessMemory, and CreateRemoteThread API calls to evade endpoint detection.",
+      "mitre_technique": "T1055.001",
+      "mitre_technique_name": "Process Injection: Dynamic-link Library Injection",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": ["Legitimate process making unexpected external connections"],
+        "process": ["VirtualAllocEx + WriteProcessMemory + CreateRemoteThread pattern", "Legitimate process with injected threads"],
+        "registry": [],
+        "event_ids": [4688, 8, 10]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "exploit_prevention", "effectiveness": 75},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Process open/inject events (Sysmon 8/10) from suspicious source", "effectiveness": 70},
+        "edr": {"rule": "Remote thread injection into legitimate process", "effectiveness": 90},
+        "ndr": {"rule": "Legitimate process making unexpected outbound connection", "effectiveness": 55}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Sysmon EventIDs 8 (CreateRemoteThread) and 10 (ProcessAccess)",
+          "Deploy endpoint solution with memory injection protection (CrowdStrike, SentinelOne)",
+          "Enable Windows Credential Guard to protect lsass.exe"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=8 | where SourceImage NOT IN (known_tools) AND TargetImage IN (system_processes)`",
+          "CrowdStrike": "Enable 'Process Hollowing' and 'Thread Injection' prevention",
+          "Microsoft Defender": "Enable Exploit Protection: 'Code injection'",
+          "SentinelOne": "Enable 'Remote Thread Injection' in prevention policy"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DE-005",
+      "name": "AMSI Bypass via Memory Patch",
+      "description": "Patches the AmsiScanBuffer function in amsi.dll in memory to always return AMSI_RESULT_CLEAN, bypassing Antimalware Scan Interface (AMSI) checks for PowerShell and other scripts.",
+      "mitre_technique": "T1562.001",
+      "mitre_technique_name": "Impair Defenses: Disable or Modify Tools",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["PowerShell patching amsi.dll via reflection", "PowerShell with AmsiUtils class access"],
+        "registry": [],
+        "event_ids": [4104, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "amsi_protection", "effectiveness": 80},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "PowerShell script containing AMSI bypass strings", "effectiveness": 75},
+        "edr": {"rule": "AMSI provider patched or disabled from user-mode process", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable PowerShell Script Block Logging to catch AMSI bypass attempts",
+          "Use EDR with kernel-level AMSI protection",
+          "Deploy Constrained Language Mode to restrict reflection"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:PowerShell EventCode=4104 | regex ScriptBlockText='(?i)(AmsiUtils|amsiInitFailed|amsiContext)'`",
+          "CrowdStrike": "Enable 'AMSI Protection Bypass' behavioral detection",
+          "Microsoft Defender": "Enable AMSI integration and Script Block Logging enforcement",
+          "Elastic": "Detection rule: 'PowerShell AMSI Bypass'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DE-006",
+      "name": "Timestomping File Metadata",
+      "description": "Modifies NTFS file timestamps ($STANDARD_INFORMATION and $FILE_NAME attributes) to match system files, making forensic timeline analysis harder to correlate with attack activity.",
+      "mitre_technique": "T1070.006",
+      "mitre_technique_name": "Indicator Removal: Timestomp",
+      "severity": "medium",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["PowerShell (Get-Item).LastWriteTime = ...", "Touch utility with backdated timestamp"],
+        "registry": [],
+        "event_ids": [4663, 11]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "File timestamp modification detected (Sysmon 11 with mismatch vs $FILE_NAME)", "effectiveness": 45},
+        "edr": {"rule": "Timestamp modification API calls detected", "effectiveness": 60},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Use Sysmon file creation time tracking to detect $STANDARD_INFORMATION vs $FILE_NAME mismatch",
+          "Collect $MFT artifacts during forensic investigation",
+          "Deploy FIM that records both timestamp types"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=2 | eval mismatch=if(CreationUtcTime != PreviousCreationUtcTime, 1, 0)`",
+          "CrowdStrike": "Enable 'Timestomping' detection in Falcon forensics module",
+          "Velociraptor": "Use artifact Windows.NTFS.Timestomp for forensic detection",
+          "Elastic": "Detection rule: 'File Time Attribute Modified Remotely'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DE-007",
+      "name": "Living-off-the-Land with Certutil for Download",
+      "description": "Uses certutil.exe (a legitimate Windows certificate utility) to download malicious payloads from the internet, bypassing application whitelisting controls.",
+      "mitre_technique": "T1105",
+      "mitre_technique_name": "Ingress Tool Transfer",
+      "severity": "medium",
+      "kill_chain_phase": "installation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": ["certutil.exe making HTTP/HTTPS requests"],
+        "process": ["certutil.exe -urlcache -f -split http://", "certutil.exe -decode"],
+        "registry": [],
+        "event_ids": [4688, 1, 3]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "url_filtering", "effectiveness": 75},
+        "endpoint_av": {"capability": "lolbin_blocking", "effectiveness": 60},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "certutil.exe with -urlcache or making outbound HTTP connection", "effectiveness": 85},
+        "edr": {"rule": "certutil.exe LOLBIN abuse for download", "effectiveness": 85},
+        "ndr": {"rule": "HTTP request from certutil.exe process", "effectiveness": 70}
+      },
+      "remediation": {
+        "immediate": [
+          "Block certutil.exe outbound network access via firewall application control",
+          "Monitor certutil.exe command-line arguments for -urlcache parameter"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=3 Image=*certutil.exe | where isnotnull(DestinationIp)`",
+          "CrowdStrike": "Custom IOA: certutil.exe network connection to external IP",
+          "Palo Alto": "Create security policy blocking outbound HTTP from certutil.exe",
+          "Microsoft Defender": "Add custom detection: certutil.exe with URL parameter"
+        }
+      }
+    }
+  ]
+}

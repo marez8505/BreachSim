@@ -1,0 +1,30 @@
+{
+  "profile_name": "SMB Minimal",
+  "profile_id": "SMB-MIN",
+  "description": "Small/medium business with minimal security controls: basic firewall and traditional AV only. No SIEM, no EDR, no email sandbox. High-risk posture.",
+  "controls": {
+    "firewall": {
+      "vendor": "SonicWall",
+      "model": "TZ270",
+      "capabilities": ["stateful_inspection"],
+      "enabled_features": ["stateful_inspection"],
+      "effectiveness_modifier": 0.50
+    },
+    "siem": null,
+    "edr": null,
+    "email_gateway": {
+      "vendor": "Microsoft",
+      "product": "Exchange Online Protection (Basic)",
+      "capabilities": ["attachment_sandbox"],
+      "effectiveness_modifier": 0.45
+    },
+    "waf": null,
+    "ndr": null,
+    "endpoint_av": {
+      "vendor": "Symantec",
+      "product": "Endpoint Protection (Legacy)",
+      "capabilities": ["signature_detection"],
+      "effectiveness_modifier": 0.40
+    }
+  }
+}

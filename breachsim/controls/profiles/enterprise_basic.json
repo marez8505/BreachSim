@@ -1,0 +1,43 @@
+{
+  "profile_name": "Enterprise Basic",
+  "profile_id": "ENT-BASIC",
+  "description": "Mid-size enterprise with basic security controls: traditional firewall with IPS, legacy AV, basic SIEM with default rules, and email filtering. Represents average security posture.",
+  "controls": {
+    "firewall": {
+      "vendor": "Fortinet",
+      "model": "FortiGate 600E",
+      "capabilities": ["stateful_inspection", "ips", "url_filtering", "threat_prevention"],
+      "enabled_features": ["stateful_inspection", "ips"],
+      "effectiveness_modifier": 0.70
+    },
+    "siem": {
+      "vendor": "IBM QRadar",
+      "product": "QRadar SIEM",
+      "capabilities": ["log_collection", "correlation_rules", "notable_events"],
+      "custom_rules": 30,
+      "log_sources_configured": 10,
+      "effectiveness_modifier": 0.60
+    },
+    "edr": {
+      "vendor": "Microsoft",
+      "product": "Microsoft Defender for Endpoint",
+      "capabilities": ["process_monitoring", "behavioral_detection", "ml_detection"],
+      "prevention_mode": false,
+      "effectiveness_modifier": 0.70
+    },
+    "email_gateway": {
+      "vendor": "Cisco",
+      "product": "Cisco Email Security (IronPort)",
+      "capabilities": ["attachment_sandbox", "url_rewriting", "dmarc_enforcement"],
+      "effectiveness_modifier": 0.70
+    },
+    "waf": null,
+    "ndr": null,
+    "endpoint_av": {
+      "vendor": "Microsoft",
+      "product": "Windows Defender Antivirus",
+      "capabilities": ["signature_detection", "ml_detection", "behavior_blocking"],
+      "effectiveness_modifier": 0.65
+    }
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "firewall_vendors": {
+    "Palo Alto": {
+      "product": "PA-Series NGFW",
+      "base_effectiveness": 0.90,
+      "capabilities": {
+        "stateful_inspection": 0.99,
+        "ips": 0.90,
+        "url_filtering": 0.88,
+        "ssl_decryption": 0.85,
+        "threat_prevention": 0.90,
+        "wildfire": 0.88,
+        "dns_filtering": 0.85,
+        "geo_blocking": 0.95,
+        "application_control": 0.88
+      }
+    },
+    "Fortinet": {
+      "product": "FortiGate",
+      "base_effectiveness": 0.78,
+      "capabilities": {
+        "stateful_inspection": 0.98,
+        "ips": 0.80,
+        "url_filtering": 0.78,
+        "ssl_decryption": 0.75,
+        "threat_prevention": 0.80,
+        "dns_filtering": 0.72,
+        "geo_blocking": 0.85
+      }
+    },
+    "Cisco": {
+      "product": "Cisco Firepower",
+      "base_effectiveness": 0.80,
+      "capabilities": {
+        "stateful_inspection": 0.99,
+        "ips": 0.82,
+        "url_filtering": 0.80,
+        "ssl_decryption": 0.78,
+        "threat_prevention": 0.82,
+        "dns_filtering": 0.75,
+        "geo_blocking": 0.88
+      }
+    },
+    "SonicWall": {
+      "product": "SonicWall TZ/NSA",
+      "base_effectiveness": 0.60,
+      "capabilities": {
+        "stateful_inspection": 0.95,
+        "ips": 0.62,
+        "url_filtering": 0.60,
+        "threat_prevention": 0.58
+      }
+    },
+    "Check Point": {
+      "product": "Check Point NGFW",
+      "base_effectiveness": 0.85,
+      "capabilities": {
+        "stateful_inspection": 0.99,
+        "ips": 0.85,
+        "url_filtering": 0.85,
+        "ssl_decryption": 0.82,
+        "threat_prevention": 0.88,
+        "dns_filtering": 0.80,
+        "geo_blocking": 0.90,
+        "wildfire": 0.82
+      }
+    }
+  }
+}

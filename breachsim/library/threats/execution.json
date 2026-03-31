@@ -1,0 +1,290 @@
+{
+  "tactic": "Execution",
+  "tactic_id": "TA0002",
+  "attacks": [
+    {
+      "id": "BSIM-EX-001",
+      "name": "PowerShell Encoded Command Execution",
+      "description": "Executes a Base64-encoded PowerShell command to bypass script block logging and download/execute a second-stage payload in memory. Uses -EncodedCommand and -WindowStyle Hidden flags.",
+      "mitre_technique": "T1059.001",
+      "mitre_technique_name": "Command and Scripting Interpreter: PowerShell",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".ps1"],
+        "network": ["PowerShell downloading from web", "IEX cradle pattern"],
+        "process": ["powershell.exe -EncodedCommand", "powershell.exe -WindowStyle Hidden", "powershell.exe -NonInteractive"],
+        "registry": [],
+        "event_ids": [4104, 4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "script_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "PowerShell encoded command or suspicious flags detected", "effectiveness": 80},
+        "edr": {"rule": "Encoded PowerShell execution with network activity", "effectiveness": 90},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable PowerShell Script Block Logging (EventID 4104)",
+          "Enable PowerShell Transcription logging",
+          "Enforce Constrained Language Mode via AppLocker"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:PowerShell EventCode=4104 | regex ScriptBlockText=\"(?i)(encodedcommand|iex|invoke-expression|downloadstring)\"` ",
+          "CrowdStrike": "Enable 'PowerShell Suspicious Activity' behavioral indicator",
+          "Microsoft Defender": "Enable ASR rule 'Block execution of potentially obfuscated scripts'",
+          "Elastic": "Enable detection rule 'Suspicious PowerShell Execution via Windows Registry'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-EX-002",
+      "name": "WMI Remote Execution for Lateral Movement",
+      "description": "Uses Windows Management Instrumentation (WMI) to execute commands on remote systems. Leverages WMI process creation as a LOLBin to evade detection.",
+      "mitre_technique": "T1047",
+      "mitre_technique_name": "Windows Management Instrumentation",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": ["WMI DCOM traffic on TCP/135 and dynamic ports"],
+        "process": ["wmiprvse.exe spawning cmd.exe or powershell.exe", "wmic.exe with remote /node: parameter"],
+        "registry": [],
+        "event_ids": [4688, 1, 4624, 19, 20, 21]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 50},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 60},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "WMI process creation events (Sysmon 19/20/21)", "effectiveness": 80},
+        "edr": {"rule": "WMI consumer creating process or script", "effectiveness": 85},
+        "ndr": {"rule": "DCOM/WMI traffic between internal hosts", "effectiveness": 45}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Sysmon with WMI event logging (EventIDs 19, 20, 21)",
+          "Restrict WMI access via firewall rules",
+          "Monitor wmiprvse.exe for unexpected child processes"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:Sysmon EventCode=20 | where Consumer LIKE '%Script%'`",
+          "CrowdStrike": "Enable 'WMI Activity Monitor' and 'Suspicious WMI Execution' detections",
+          "Microsoft Defender": "Enable ASR rule 'Block persistence through WMI event subscription'",
+          "Elastic": "Use EQL rule: `sequence [process where process.name == 'wmiprvse.exe'] [process where process.parent.name == 'wmiprvse.exe']`"
+        }
+      }
+    },
+    {
+      "id": "BSIM-EX-003",
+      "name": "Malicious Macro in Office Document via User Execution",
+      "description": "User opens a weaponized Office document and enables macros when prompted by a social engineering lure (e.g., 'Enable Content to view this document'). The macro executes an embedded payload.",
+      "mitre_technique": "T1204.002",
+      "mitre_technique_name": "User Execution: Malicious File",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "email",
+      "indicators": {
+        "file_types": [".docm", ".xlsm", ".xlam", ".pptm"],
+        "network": ["HTTP/HTTPS download from macro execution"],
+        "process": ["WINWORD.EXE spawning cmd.exe, powershell.exe, wscript.exe"],
+        "registry": [],
+        "event_ids": [4688, 1, 11]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": "attachment_sandbox", "effectiveness": 80},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "macro_blocking", "effectiveness": 75},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Office application spawning scripting engine", "effectiveness": 75},
+        "edr": {"rule": "Malicious macro behavior in Office process", "effectiveness": 90},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Disable macros by default via Group Policy",
+          "Use Protected View for all documents from the internet",
+          "Enable Attack Surface Reduction rules for Office"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 ParentImage IN (*WINWORD*, *EXCEL*) Image IN (*powershell*, *cmd*, *wscript*)`",
+          "CrowdStrike": "Enable 'Office Macro Execution' prevention indicator of attack",
+          "Microsoft Defender": "Enable ASR rule 'Block Win32 API calls from Office macros'",
+          "Carbon Black": "Create watchlist: Process spawn from Office applications to scripting engines"
+        }
+      }
+    },
+    {
+      "id": "BSIM-EX-004",
+      "name": "Mshta.exe Execution of Remote HTA File",
+      "description": "Abuses the Microsoft HTML Application Host (mshta.exe) to execute a remote HTA file containing VBScript or JScript payload. Common initial stage for RAT delivery.",
+      "mitre_technique": "T1218.005",
+      "mitre_technique_name": "System Binary Proxy Execution: Mshta",
+      "severity": "medium",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".hta"],
+        "network": ["mshta.exe HTTP request to external server"],
+        "process": ["mshta.exe http://", "mshta.exe vbscript:", "mshta.exe spawning cmd.exe"],
+        "registry": [],
+        "event_ids": [4688, 1, 3]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": "attachment_sandbox", "effectiveness": 70},
+        "firewall": {"capability": "url_filtering", "effectiveness": 65},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "mshta.exe making outbound network connection", "effectiveness": 80},
+        "edr": {"rule": "LOLBIN mshta.exe execution with network activity", "effectiveness": 85},
+        "ndr": {"rule": "HTTP request with .hta extension", "effectiveness": 55}
+      },
+      "remediation": {
+        "immediate": [
+          "Block mshta.exe via AppLocker or Windows Defender Application Control",
+          "Block .hta file associations via Group Policy"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=3 Image=*mshta.exe DestinationHostname!=* localhost`",
+          "CrowdStrike": "Add custom IOA for mshta.exe with network connection",
+          "Microsoft Defender": "Enable ASR rule 'Block execution of potentially obfuscated scripts'",
+          "Carbon Black": "Block mshta.exe from making outbound HTTP connections"
+        }
+      }
+    },
+    {
+      "id": "BSIM-EX-005",
+      "name": "Scheduled Task Creation for Payload Execution",
+      "description": "Creates a scheduled task using schtasks.exe or the Task Scheduler COM interface to execute a payload at a specified time or upon user logon. Often used for both execution and persistence.",
+      "mitre_technique": "T1053.005",
+      "mitre_technique_name": "Scheduled Task/Job: Scheduled Task",
+      "severity": "medium",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["schtasks.exe /create", "at.exe", "taskeng.exe spawning payloads"],
+        "registry": ["HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Schedule\\TaskCache"],
+        "event_ids": [4698, 4702, 4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 55},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Scheduled task creation event (EventID 4698)", "effectiveness": 85},
+        "edr": {"rule": "Scheduled task created by suspicious process", "effectiveness": 80},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Security audit policy for Task Scheduler (EventID 4698/4699/4700/4701/4702)",
+          "Monitor task XML files in C:\\Windows\\System32\\Tasks\\"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4698 | eval task_action=spath(TaskContent, 'Task.Actions.Exec.Command') | where task_action LIKE '%powershell%' OR task_action LIKE '%cmd%'`",
+          "CrowdStrike": "Enable 'Suspicious Scheduled Task Activity' detection",
+          "Microsoft Sentinel": "Use analytic rule 'Scheduled Task Hide' to detect evasive task creation",
+          "Elastic": "Detection rule: 'Scheduled Task (cron) File Creation' for Linux and Windows"
+        }
+      }
+    },
+    {
+      "id": "BSIM-EX-006",
+      "name": "Regsvr32 AppLocker Bypass (Squiblydoo)",
+      "description": "Uses regsvr32.exe to download and execute a COM scriptlet (.sct) from a remote URL, bypassing AppLocker and leaving no artifacts on disk. Known as the Squiblydoo technique.",
+      "mitre_technique": "T1218.010",
+      "mitre_technique_name": "System Binary Proxy Execution: Regsvr32",
+      "severity": "medium",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".sct"],
+        "network": ["regsvr32.exe HTTP request to external URL"],
+        "process": ["regsvr32.exe /s /n /u /i:http", "regsvr32.exe spawning child processes"],
+        "registry": [],
+        "event_ids": [4688, 1, 3]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "url_filtering", "effectiveness": 70},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "regsvr32.exe with /u /i parameter and HTTP URL", "effectiveness": 80},
+        "edr": {"rule": "regsvr32.exe making network connection", "effectiveness": 85},
+        "ndr": {"rule": "HTTP request from regsvr32.exe process", "effectiveness": 70}
+      },
+      "remediation": {
+        "immediate": [
+          "Block outbound HTTP/HTTPS from regsvr32.exe via firewall application control",
+          "Implement Windows Defender Application Control (WDAC) policies"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=3 Image=*regsvr32.exe | where isnotnull(DestinationIp)`",
+          "CrowdStrike": "Add custom IOA: regsvr32.exe with outbound connection",
+          "Microsoft Defender": "Enable ASR rule 'Block abuse of exploited vulnerable signed drivers'",
+          "Carbon Black": "Block regsvr32.exe network connections to external IPs"
+        }
+      }
+    },
+    {
+      "id": "BSIM-EX-007",
+      "name": "Python Script Execution via Legitimate Interpreter",
+      "description": "Attacker uses a legitimate Python interpreter installed on the system to execute malicious scripts, bypassing many endpoint security controls that focus on .exe execution.",
+      "mitre_technique": "T1059.006",
+      "mitre_technique_name": "Command and Scripting Interpreter: Python",
+      "severity": "medium",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".py", ".pyc"],
+        "network": ["python.exe making outbound connections"],
+        "process": ["python.exe executing from temp directory", "python.exe with -c parameter"],
+        "registry": [],
+        "event_ids": [4688, 1, 3]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "script_blocking", "effectiveness": 50},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Python interpreter executing from unusual location", "effectiveness": 70},
+        "edr": {"rule": "Python process with suspicious arguments or network connection", "effectiveness": 75},
+        "ndr": {"rule": "Python process making unexpected outbound connections", "effectiveness": 50}
+      },
+      "remediation": {
+        "immediate": [
+          "Restrict Python interpreter via application whitelisting if not required",
+          "Monitor python.exe execution in user-writable directories",
+          "Enable logging of all interpreter invocations"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 Image=*python* CommandLine=*-c *`",
+          "CrowdStrike": "Create custom IOA for python.exe spawning from temp/user directories",
+          "Microsoft Defender": "Use WDAC to restrict python.exe execution paths",
+          "Elastic": "Detection rule: 'Suspicious Python Script Execution'"
+        }
+      }
+    }
+  ]
+}

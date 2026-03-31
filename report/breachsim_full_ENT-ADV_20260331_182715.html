@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BreachSim Technical Report — Enterprise Advanced</title>
+<style>
+  :root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-tertiary: #21262d;
+    --border: #30363d;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --accent-blue: #58a6ff;
+    --accent-light: #79c0ff;
+    --color-critical: #ff7b72;
+    --color-high: #ffa657;
+    --color-medium: #f0883e;
+    --color-low: #56d364;
+    --color-prevented: #56d364;
+    --color-detected: #79c0ff;
+    --color-missed: #ff7b72;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg-primary); color: var(--text-primary); line-height: 1.6; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px 20px; }
+  header { border-bottom: 2px solid var(--border); padding-bottom: 30px; margin-bottom: 40px; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+  .logo-area h1 { font-size: 2.2em; color: var(--accent-blue); letter-spacing: -0.5px; }
+  .logo-area .subtitle { color: var(--text-secondary); font-size: 0.95em; margin-top: 4px; }
+  .header-meta { text-align: right; color: var(--text-secondary); font-size: 0.9em; }
+  .header-meta strong { color: var(--text-primary); }
+  h2 { font-size: 1.4em; color: var(--accent-light); margin: 40px 0 16px; border-left: 3px solid var(--accent-blue); padding-left: 12px; }
+  h3 { font-size: 1.1em; color: var(--text-primary); margin: 20px 0 10px; }
+  .scores-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 20px 0; }
+  .score-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; padding: 20px; text-align: center; }
+  .score-card .num { font-size: 2.6em; font-weight: 700; color: var(--accent-blue); line-height: 1; }
+  .score-card .grade { font-size: 1.6em; font-weight: 700; }
+  .score-card .label { color: var(--text-secondary); font-size: 0.85em; margin-top: 6px; }
+  .grade-A { color: #56d364; } .grade-B { color: #79c0ff; } .grade-C { color: #ffa657; } .grade-D { color: #f0883e; } .grade-F { color: #ff7b72; }
+  .posture-badge { display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 0.9em; font-weight: 600; }
+  .posture-Strong { background: #1a4a2e; color: #56d364; border: 1px solid #56d364; }
+  .posture-Moderate { background: #3a2f1a; color: #ffa657; border: 1px solid #ffa657; }
+  .posture-Weak { background: #3d2020; color: #f0883e; border: 1px solid #f0883e; }
+  .posture-Critical { background: #3d2020; color: #ff7b72; border: 1px solid #ff7b72; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+  th { background: var(--bg-secondary); color: var(--accent-blue); padding: 10px 12px; text-align: left; border-bottom: 2px solid var(--border); }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--bg-tertiary); vertical-align: top; }
+  tr:hover td { background: var(--bg-secondary); }
+  .sev-critical { color: var(--color-critical); font-weight: 700; }
+  .sev-high { color: var(--color-high); font-weight: 600; }
+  .sev-medium { color: var(--color-medium); }
+  .sev-low { color: var(--color-low); }
+  .result-PREVENTED { color: var(--color-prevented); } 
+  .result-DETECTED { color: var(--color-detected); }
+  .result-MISSED { color: var(--color-missed); font-weight: 600; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 600; }
+  .badge-critical { background: #3d2020; color: var(--color-critical); }
+  .badge-high { background: #3d2d1a; color: var(--color-high); }
+  .badge-medium { background: #3d3420; color: var(--color-medium); }
+  .badge-low { background: #1a3d20; color: var(--color-low); }
+  .tactic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0; }
+  .tactic-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .tactic-card .tactic-name { font-size: 0.9em; font-weight: 600; color: var(--accent-light); margin-bottom: 8px; }
+  .tactic-card .coverage-bar { height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+  .tactic-card .coverage-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent-blue), var(--color-prevented)); transition: width 0.3s; }
+  .tactic-card .stats { font-size: 0.8em; color: var(--text-secondary); display: flex; gap: 10px; }
+  .rec-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 10px 0; }
+  .rec-card .rec-title { font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+  .rec-card .rec-technique { font-size: 0.85em; color: var(--text-secondary); margin-bottom: 8px; }
+  .rec-card .immediate-action { background: var(--bg-tertiary); border-left: 3px solid var(--accent-blue); padding: 6px 10px; margin: 4px 0; border-radius: 0 4px 4px 0; font-size: 0.88em; }
+  .vendor-rec { background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; margin: 4px 0; font-size: 0.85em; font-family: 'Courier New', monospace; }
+  .vendor-name { font-size: 0.8em; color: var(--accent-blue); font-weight: 600; margin-bottom: 4px; font-family: inherit; }
+  footer { border-top: 1px solid var(--border); margin-top: 60px; padding-top: 20px; color: var(--text-secondary); font-size: 0.85em; text-align: center; }
+  .toc { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 20px 0; }
+  .toc ol { padding-left: 20px; } .toc li { margin: 4px 0; } .toc a { color: var(--accent-blue); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  pre { background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 6px; padding: 14px; font-size: 0.85em; overflow-x: auto; color: #e6edf3; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="header-top">
+    <div class="logo-area">
+      <h1>🔐 BreachSim</h1>
+      <div class="subtitle">Breach and Attack Simulation Platform — Technical Report</div>
+    </div>
+    <div class="header-meta">
+      <div><strong>Profile:</strong> Enterprise Advanced</div>
+      <div><strong>Generated:</strong> 2026-03-31T18:27:15.529834+00:00</div>
+      <div><strong>Simulation ID:</strong> BSIM-1774981629</div>
+    </div>
+  </div>
+</header>
+
+<div class="toc">
+  <strong>Table of Contents</strong>
+  <ol>
+    <li><a href="#scores">Security Posture Scores</a></li>
+    <li><a href="#control-profile">Control Profile</a></li>
+    <li><a href="#coverage">MITRE ATT&CK Coverage</a></li>
+    <li><a href="#gaps">Gap Analysis</a></li>
+    <li><a href="#remediation">Remediation Recommendations</a></li>
+    <li><a href="#full-results">Full Attack Results</a></li>
+  </ol>
+</div>
+
+<!-- SECTION 1: SCORES -->
+<section id="scores">
+  <h2>1. Security Posture Scores</h2>
+  <p>Severity-weighted scores across 77 simulated attack techniques.</p>
+
+  <div class="scores-grid">
+    <div class="score-card">
+      <div class="num">65.1</div>
+      <div class="label">Overall Score</div>
+    </div>
+    <div class="score-card">
+      <div class="num">36.5</div>
+      <div class="label">Prevention Score</div>
+    </div>
+    <div class="score-card">
+      <div class="num">100.0</div>
+      <div class="label">Detection Score</div>
+    </div>
+    <div class="score-card">
+      <div class="grade grade-D">D</div>
+      <div class="label">Letter Grade</div>
+    </div>
+    <div class="score-card">
+      <div class="label" style="margin-top:10px;">Security Posture</div>
+      <span class="posture-badge posture-Weak">Weak</span>
+    </div>
+  </div>
+
+  <h3>Attack Result Summary</h3>
+  <table>
+    <tr>
+      <th>Total Simulated</th>
+      <th>Prevented ●</th>
+      <th>Detected ◐</th>
+      <th>Missed ✗</th>
+      <th>Prevention Rate</th>
+      <th>Coverage Rate</th>
+    </tr>
+    <tr>
+      <td>77</td>
+      <td class="result-PREVENTED">28</td>
+      <td class="result-DETECTED">49</td>
+      <td class="result-MISSED">0</td>
+      <td>36.4%</td>
+      <td>100.0%</td>
+    </tr>
+  </table>
+</section>
+
+<!-- SECTION 2: CONTROL PROFILE -->
+<section id="control-profile">
+  <h2>2. Security Control Profile</h2>
+  <p><strong>Enterprise Advanced</strong> — Enterprise organization with a mature, next-generation security stack including NGFW with IPS, EDR, SIEM with tuned rules, email security gateway, WAF, and NDR.</p>
+  <br>
+  <table>
+    <tr>
+      <th>Control Type</th>
+      <th>Vendor</th>
+    </tr>
+    
+    <tr>
+      <td>Firewall</td>
+      <td>Palo Alto</td>
+    </tr>
+    
+    <tr>
+      <td>Siem</td>
+      <td>Splunk</td>
+    </tr>
+    
+    <tr>
+      <td>Edr</td>
+      <td>CrowdStrike</td>
+    </tr>
+    
+    <tr>
+      <td>Email Gateway</td>
+      <td>Proofpoint</td>
+    </tr>
+    
+    <tr>
+      <td>Waf</td>
+      <td>Imperva</td>
+    </tr>
+    
+    <tr>
+      <td>Ndr</td>
+      <td>Darktrace</td>
+    </tr>
+    
+    <tr>
+      <td>Endpoint Av</td>
+      <td>CrowdStrike</td>
+    </tr>
+    
+  </table>
+</section>
+
+<!-- SECTION 3: MITRE ATT&CK COVERAGE -->
+<section id="coverage">
+  <h2>3. MITRE ATT&CK Coverage by Tactic</h2>
+  <p>Coverage across 75 unique techniques.
+     ● Prevented: 27  ◐ Detected: 48  ✗ Missed: 0</p>
+
+  <div class="tactic-grid">
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Initial Access</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●4</span>
+        <span style="color: var(--color-detected)">◐4</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Execution</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●3</span>
+        <span style="color: var(--color-detected)">◐4</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Persistence</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●3</span>
+        <span style="color: var(--color-detected)">◐4</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Privilege Escalation</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●2</span>
+        <span style="color: var(--color-detected)">◐4</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Defense Evasion</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●6</span>
+        <span style="color: var(--color-detected)">◐1</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Credential Access</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●0</span>
+        <span style="color: var(--color-detected)">◐6</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Discovery</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●1</span>
+        <span style="color: var(--color-detected)">◐5</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Lateral Movement</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●1</span>
+        <span style="color: var(--color-detected)">◐5</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Collection</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●2</span>
+        <span style="color: var(--color-detected)">◐4</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Exfiltration</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●0</span>
+        <span style="color: var(--color-detected)">◐6</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Command and Control</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●1</span>
+        <span style="color: var(--color-detected)">◐5</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+    <div class="tactic-card">
+      <div class="tactic-name">Impact</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: 100.0%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●5</span>
+        <span style="color: var(--color-detected)">◐1</span>
+        <span style="color: var(--color-missed)">✗0</span>
+        <span>100.0%</span>
+      </div>
+    </div>
+    
+  </div>
+</section>
+
+<!-- SECTION 4: GAP ANALYSIS -->
+<section id="gaps">
+  <h2>4. Gap Analysis</h2>
+  <p><strong>0</strong> gaps identified out of 77 attacks (<strong>0.0% gap rate</strong>)</p>
+
+  <h3>Gaps by Severity</h3>
+  <table>
+    <tr><th>Severity</th><th>Gap Count</th></tr>
+    
+  </table>
+
+  <h3>Top Priority Gaps (Prioritized Remediation List)</h3>
+  <table>
+    <tr><th>#</th><th>Attack</th><th>Tactic</th><th>Technique</th><th>Severity</th><th>Vector</th><th>Phase</th></tr>
+    
+  </table>
+</section>
+
+<!-- SECTION 5: REMEDIATION -->
+<section id="remediation">
+  <h2>5. Remediation Recommendations</h2>
+  <p>Vendor-specific recommendations for top 0 gaps, filtered to your deployed stack.</p>
+
+  
+</section>
+
+<!-- SECTION 6: FULL RESULTS TABLE -->
+<section id="full-results">
+  <h2>6. Full Attack Simulation Results</h2>
+  <table>
+    <tr><th>Attack ID</th><th>Name</th><th>Tactic</th><th>Technique</th><th>Severity</th><th>Result</th><th>P(Prev)</th><th>P(Det)</th></tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-001</td>
+      <td>Spearphishing with Malicious Attachment (DOCM)</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1566.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>98%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-002</td>
+      <td>Spearphishing Link with Credential Harvesting Page</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1566.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>90%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-003</td>
+      <td>Exploit Public-Facing Web Application (Log4Shell)</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1190</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>99%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-004</td>
+      <td>Valid Account Abuse — Stolen VPN Credentials</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1078.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>98%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-005</td>
+      <td>Drive-by Compromise via Malicious Ad (Malvertising)</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1189</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>74%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-006</td>
+      <td>Supply Chain Software Compromise (Backdoored Update)</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1195.002</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>55%</td>
+      <td>93%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-007</td>
+      <td>External Remote Services — Exposed RDP</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1133</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IA-008</td>
+      <td>Trusted Relationship Compromise (MSP/Third Party)</td>
+      <td>Initial Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1199</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>98%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-001</td>
+      <td>PowerShell Encoded Command Execution</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1059.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-002</td>
+      <td>WMI Remote Execution for Lateral Movement</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1047</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>60%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-003</td>
+      <td>Malicious Macro in Office Document via User Execution</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1204.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>94%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-004</td>
+      <td>Mshta.exe Execution of Remote HTA File</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1218.005</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>97%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-005</td>
+      <td>Scheduled Task Creation for Payload Execution</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1053.005</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>55%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-006</td>
+      <td>Regsvr32 AppLocker Bypass (Squiblydoo)</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1218.010</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>91%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EX-007</td>
+      <td>Python Script Execution via Legitimate Interpreter</td>
+      <td>Execution</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1059.006</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-001</td>
+      <td>Registry Run Key Persistence</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1547.001</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-002</td>
+      <td>Malicious Windows Service Installation</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1543.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>70%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-003</td>
+      <td>Scheduled Task for Persistent Execution</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1053.005</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>55%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-004</td>
+      <td>WMI Event Subscription Persistence</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1546.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>60%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-005</td>
+      <td>DLL Side-Loading via Trusted Application</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1574.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>65%</td>
+      <td>98%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-006</td>
+      <td>Boot Record Modification (Bootkit)</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1542.003</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>95%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PE-007</td>
+      <td>SSH Authorized Keys Backdoor (Linux)</td>
+      <td>Persistence</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1098.004</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PRIV-001</td>
+      <td>UAC Bypass via Event Viewer COM Interface</td>
+      <td>Privilege Escalation</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1548.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>70%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PRIV-002</td>
+      <td>Token Impersonation — SeImpersonatePrivilege Abuse</td>
+      <td>Privilege Escalation</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1134.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>70%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PRIV-003</td>
+      <td>Sudo Rights Exploitation on Linux</td>
+      <td>Privilege Escalation</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1548.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>55%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PRIV-004</td>
+      <td>Kernel Exploit for Local Privilege Escalation</td>
+      <td>Privilege Escalation</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1068</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>60%</td>
+      <td>96%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PRIV-005</td>
+      <td>Service Binary Path Hijacking</td>
+      <td>Privilege Escalation</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1574.010</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>65%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-PRIV-006</td>
+      <td>Group Policy Preferences Password Extraction</td>
+      <td>Privilege Escalation</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1552.006</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-001</td>
+      <td>Disable Windows Defender via PowerShell</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1562.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>85%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-002</td>
+      <td>Event Log Clearing</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1070.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>50%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-003</td>
+      <td>Process Masquerading (Fake svchost.exe)</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1036.005</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>70%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-004</td>
+      <td>Process Injection via CreateRemoteThread</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1055.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>75%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-005</td>
+      <td>AMSI Bypass via Memory Patch</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1562.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>80%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-006</td>
+      <td>Timestomping File Metadata</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1070.006</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>83%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DE-007</td>
+      <td>Living-off-the-Land with Certutil for Download</td>
+      <td>Defense Evasion</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1105</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>79%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-CA-001</td>
+      <td>LSASS Memory Dump via Mimikatz</td>
+      <td>Credential Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1003.001</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-CA-002</td>
+      <td>Kerberoasting — SPN Account Ticket Request</td>
+      <td>Credential Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1558.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-CA-003</td>
+      <td>Password Spraying Against Active Directory</td>
+      <td>Credential Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1110.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-CA-004</td>
+      <td>DCSync Attack — Replication Credential Extraction</td>
+      <td>Credential Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1003.006</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-CA-005</td>
+      <td>Credential Harvesting from Web Browser Password Store</td>
+      <td>Credential Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1555.003</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-CA-006</td>
+      <td>NTLM Hash Capture via Responder (Man-in-the-Middle)</td>
+      <td>Credential Access</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1557.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DISC-001</td>
+      <td>Network Port Scan with Nmap</td>
+      <td>Discovery</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1046</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DISC-002</td>
+      <td>Active Directory Enumeration via BloodHound</td>
+      <td>Discovery</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1087.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>60%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DISC-003</td>
+      <td>System Information Discovery via WMI/PowerShell</td>
+      <td>Discovery</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1082</td>
+      <td><span class="badge badge-low">low</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>96%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DISC-004</td>
+      <td>File and Directory Enumeration for Sensitive Data</td>
+      <td>Discovery</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1083</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>95%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DISC-005</td>
+      <td>Cloud Storage Bucket Enumeration (AWS S3)</td>
+      <td>Discovery</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1619</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>98%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-DISC-006</td>
+      <td>Password Policy and Domain Trust Enumeration</td>
+      <td>Discovery</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1201</td>
+      <td><span class="badge badge-low">low</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>89%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-LM-001</td>
+      <td>Pass-the-Hash with NTLM Authentication</td>
+      <td>Lateral Movement</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1550.002</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-LM-002</td>
+      <td>Remote Desktop Protocol Lateral Movement</td>
+      <td>Lateral Movement</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1021.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-LM-003</td>
+      <td>SMB/PsExec for Remote Command Execution</td>
+      <td>Lateral Movement</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1021.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>70%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-LM-004</td>
+      <td>Pass-the-Ticket — Golden Ticket Attack</td>
+      <td>Lateral Movement</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1558.001</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-LM-005</td>
+      <td>SSH Lateral Movement with Key-Based Auth</td>
+      <td>Lateral Movement</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1021.004</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-LM-006</td>
+      <td>Lateral Tool Transfer via SMB or HTTP</td>
+      <td>Lateral Movement</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1570</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-COL-001</td>
+      <td>Email Collection via Exchange PowerShell</td>
+      <td>Collection</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1114.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-COL-002</td>
+      <td>Automated Bulk File Collection with Staging</td>
+      <td>Collection</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1005</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-COL-003</td>
+      <td>Network Shared Drive Data Collection</td>
+      <td>Collection</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1039</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-COL-004</td>
+      <td>Audio/Screen Capture via Endpoint Compromise</td>
+      <td>Collection</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1113</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>65%</td>
+      <td>94%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-COL-005</td>
+      <td>Clipboard Data Harvesting</td>
+      <td>Collection</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1115</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>55%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-COL-006</td>
+      <td>Database Credential and Schema Extraction</td>
+      <td>Collection</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1213</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>62%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EXF-001</td>
+      <td>Data Exfiltration via DNS Tunneling</td>
+      <td>Exfiltration</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1048.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>79%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EXF-002</td>
+      <td>Exfiltration to Cloud Storage (S3/OneDrive)</td>
+      <td>Exfiltration</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1567.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>58%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EXF-003</td>
+      <td>HTTPS C2 Channel Data Exfiltration</td>
+      <td>Exfiltration</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1041</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EXF-004</td>
+      <td>Email-Based Exfiltration via Auto-Forwarding Rules</td>
+      <td>Exfiltration</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1114.003</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>66%</td>
+      <td>97%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EXF-005</td>
+      <td>Physical Exfiltration via USB Drive</td>
+      <td>Exfiltration</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1052.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-EXF-006</td>
+      <td>Compressed Archive Creation and Staged Exfiltration</td>
+      <td>Exfiltration</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1560.001</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-C2-001</td>
+      <td>Cobalt Strike HTTPS Beacon with Domain Fronting</td>
+      <td>Command and Control</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1071.001</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-C2-002</td>
+      <td>C2 over DNS TXT Records</td>
+      <td>Command and Control</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1071.004</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>84%</td>
+      <td>100%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-C2-003</td>
+      <td>Protocol Tunneling over ICMP</td>
+      <td>Command and Control</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1572</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-C2-004</td>
+      <td>Encrypted C2 Channel Using Custom Protocol (T1573)</td>
+      <td>Command and Control</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1573.001</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>0%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-C2-005</td>
+      <td>C2 via Legitimate Cloud Service API (Slack/GitHub)</td>
+      <td>Command and Control</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1102.002</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>52%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-C2-006</td>
+      <td>HTTP C2 with Traffic Masquerading as Normal Browsing</td>
+      <td>Command and Control</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1001.003</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>63%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IMP-001</td>
+      <td>Ransomware File Encryption (LockBit-style)</td>
+      <td>Impact</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1486</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>98%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IMP-002</td>
+      <td>Volume Shadow Copy Deletion</td>
+      <td>Impact</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1490</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>80%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IMP-003</td>
+      <td>Service Disruption via Service Stop</td>
+      <td>Impact</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1489</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>65%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IMP-004</td>
+      <td>System Shutdown/Reboot for Disruption</td>
+      <td>Impact</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1529</td>
+      <td><span class="badge badge-high">high</span></td>
+      <td class="result-DETECTED">DETECTED</td>
+      <td>55%</td>
+      <td>99%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IMP-005</td>
+      <td>Data Destruction via Disk Wiping (NotPetya-style)</td>
+      <td>Impact</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1561.002</td>
+      <td><span class="badge badge-critical">critical</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>70%</td>
+      <td>0%</td>
+    </tr>
+    
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">BSIM-IMP-006</td>
+      <td>Website Defacement via Web Shell</td>
+      <td>Impact</td>
+      <td style="font-family: monospace; font-size: 0.85em;">T1491.001</td>
+      <td><span class="badge badge-medium">medium</span></td>
+      <td class="result-PREVENTED">PREVENTED</td>
+      <td>76%</td>
+      <td>0%</td>
+    </tr>
+    
+  </table>
+</section>
+
+<footer>
+  <p>Generated by <strong>BreachSim v1.0.0</strong> | Author: Edward Marez | MIT License</p>
+  <p>Modeled after Picus Security Control Validation concepts. For portfolio and educational use.</p>
+  <p style="margin-top: 8px; font-size: 0.8em;">Source: <a href="https://github.com/edwardmarez/breachsim" style="color: var(--accent-blue)">github.com/edwardmarez/breachsim</a></p>
+</footer>
+
+</div>
+</body>
+</html>

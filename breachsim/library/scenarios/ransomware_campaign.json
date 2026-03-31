@@ -1,0 +1,102 @@
+{
+  "scenario_id": "BSIM-SCN-001",
+  "name": "Ransomware Campaign",
+  "description": "Full ransomware kill chain simulating a LockBit-style ransomware operation from initial phishing email to file encryption and ransom demand. Based on real-world ransomware TTPs observed in 2023-2024.",
+  "threat_actor": "LockBit-3.0 (Simulated)",
+  "estimated_dwell_time_hours": 72,
+  "kill_chain_stages": [
+    {
+      "stage": 1,
+      "phase": "Initial Access",
+      "attack_id": "BSIM-IA-001",
+      "description": "Phishing email with macro-enabled Word document delivered to finance department employee",
+      "stage_label": "Phishing Delivery",
+      "stop_condition": "Email gateway blocks macro attachment or user does not enable macros",
+      "success_condition": "User opens document and enables macros"
+    },
+    {
+      "stage": 2,
+      "phase": "Execution",
+      "attack_id": "BSIM-EX-001",
+      "description": "VBA macro executes encoded PowerShell to download and run second-stage payload from C2",
+      "stage_label": "Macro → PowerShell Execution",
+      "stop_condition": "EDR blocks PowerShell execution or AV detects payload",
+      "success_condition": "Payload executes and establishes foothold"
+    },
+    {
+      "stage": 3,
+      "phase": "Defense Evasion",
+      "attack_id": "BSIM-DE-001",
+      "description": "Disables Windows Defender and clears recent event logs before proceeding",
+      "stage_label": "Disable AV / Clear Logs",
+      "stop_condition": "Tamper Protection prevents Defender from being disabled",
+      "success_condition": "Defender real-time protection disabled"
+    },
+    {
+      "stage": 4,
+      "phase": "Discovery",
+      "attack_id": "BSIM-DISC-001",
+      "description": "Performs network scan to identify additional hosts, file servers, and domain controllers",
+      "stage_label": "Internal Network Recon",
+      "stop_condition": "NDR/IDS detects scan activity",
+      "success_condition": "Target hosts identified for lateral movement"
+    },
+    {
+      "stage": 5,
+      "phase": "Privilege Escalation",
+      "attack_id": "BSIM-PRIV-001",
+      "description": "Escalates from standard user to local administrator via UAC bypass",
+      "stage_label": "Privilege Escalation",
+      "stop_condition": "UAC at maximum level prevents bypass",
+      "success_condition": "Local admin privileges obtained"
+    },
+    {
+      "stage": 6,
+      "phase": "Credential Access",
+      "attack_id": "BSIM-CA-001",
+      "description": "Dumps LSASS memory using Mimikatz to obtain domain credentials",
+      "stage_label": "Credential Dumping",
+      "stop_condition": "Credential Guard protects LSASS or EDR blocks dump",
+      "success_condition": "Domain administrator hash obtained"
+    },
+    {
+      "stage": 7,
+      "phase": "Lateral Movement",
+      "attack_id": "BSIM-LM-003",
+      "description": "Uses domain admin credentials to deploy ransomware across all reachable file servers via PsExec",
+      "stage_label": "Lateral Movement via SMB/PsExec",
+      "stop_condition": "Network segmentation blocks SMB or EDR prevents PsExec",
+      "success_condition": "Ransomware deployed to file servers and domain controllers"
+    },
+    {
+      "stage": 8,
+      "phase": "Impact",
+      "attack_id": "BSIM-IMP-002",
+      "description": "Deletes all Volume Shadow Copies across all systems to prevent recovery",
+      "stage_label": "Delete Shadow Copies",
+      "stop_condition": "EDR blocks vssadmin delete or ASR rule prevents it",
+      "success_condition": "All VSS snapshots removed"
+    },
+    {
+      "stage": 9,
+      "phase": "Impact",
+      "attack_id": "BSIM-IMP-001",
+      "description": "Encrypts all files across all compromised systems and drops ransom note in every directory",
+      "stage_label": "File Encryption",
+      "stop_condition": "EDR ransomware protection stops encryption",
+      "success_condition": "Files encrypted — $5M ransom demanded"
+    }
+  ],
+  "estimated_business_impact": {
+    "affected_systems": "All workstations and file servers",
+    "data_at_risk": "All unencrypted business data",
+    "recovery_time_without_backups": "2-6 weeks",
+    "recovery_time_with_backups": "24-72 hours",
+    "estimated_cost": "$5M+ (ransom) + $2-10M (recovery, lost productivity, legal)"
+  },
+  "mitre_tactics_covered": ["TA0001", "TA0002", "TA0005", "TA0007", "TA0004", "TA0006", "TA0008", "TA0040"],
+  "references": [
+    "CISA AA23-165A - LockBit 3.0 Ransomware",
+    "FBI Flash CU-000162-MW"
+  ]
+}

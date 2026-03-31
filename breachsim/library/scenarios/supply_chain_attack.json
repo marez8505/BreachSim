@@ -1,0 +1,83 @@
+{
+  "scenario_id": "BSIM-SCN-005",
+  "name": "Supply Chain Attack",
+  "description": "Software supply chain attack simulating a SolarWinds-style compromise where a trusted software update mechanism is abused to deploy a backdoor across the organization.",
+  "threat_actor": "APT29 / Cozy Bear — SolarWinds Style (Simulated)",
+  "estimated_dwell_time_hours": 2160,
+  "kill_chain_stages": [
+    {
+      "stage": 1,
+      "phase": "Initial Access",
+      "attack_id": "BSIM-IA-006",
+      "description": "Compromised software update package deployed via trusted vendor's update mechanism installs backdoor SUNBURST-style DLL",
+      "stage_label": "Supply Chain Backdoor Deployment",
+      "stop_condition": "Endpoint AV detects malicious DLL; WDAC blocks unsigned code",
+      "success_condition": "Backdoor installed on all hosts running the software (~200 endpoints)"
+    },
+    {
+      "stage": 2,
+      "phase": "Defense Evasion",
+      "attack_id": "BSIM-DE-003",
+      "description": "Backdoor DLL masquerades as legitimate vendor library, signed with stolen code signing cert",
+      "stage_label": "Signed Malware Masquerading",
+      "stop_condition": "Certificate revocation or EDR behavioral detection",
+      "success_condition": "Backdoor evades AV/EDR via trusted signature"
+    },
+    {
+      "stage": 3,
+      "phase": "Command and Control",
+      "attack_id": "BSIM-C2-005",
+      "description": "Backdoor uses legitimate vendor cloud infrastructure API for C2, blending with normal update traffic",
+      "stage_label": "C2 via Legitimate Cloud Service",
+      "stop_condition": "CASB detects abnormal API usage pattern",
+      "success_condition": "Persistent C2 via trusted cloud service"
+    },
+    {
+      "stage": 4,
+      "phase": "Discovery",
+      "attack_id": "BSIM-DISC-002",
+      "description": "Performs AD enumeration to identify high-value targets — security tools, email, file servers",
+      "stage_label": "Environment Discovery",
+      "stop_condition": "MDI detects LDAP flood",
+      "success_condition": "High-value targets identified"
+    },
+    {
+      "stage": 5,
+      "phase": "Credential Access",
+      "attack_id": "BSIM-CA-004",
+      "description": "DCSync attack using compromised service account credentials to extract domain hashes",
+      "stage_label": "DCSync Credential Extraction",
+      "stop_condition": "MDI detects DCSync from non-DC",
+      "success_condition": "Domain credentials extracted — full domain compromise"
+    },
+    {
+      "stage": 6,
+      "phase": "Collection",
+      "attack_id": "BSIM-COL-001",
+      "description": "Targets email gateway and security tooling to collect internal security posture information",
+      "stage_label": "Security Tool Intelligence Collection",
+      "stop_condition": "DLP or audit logging detects mass data access",
+      "success_condition": "Security controls, alert thresholds, and IR procedures collected"
+    },
+    {
+      "stage": 7,
+      "phase": "Exfiltration",
+      "attack_id": "BSIM-EXF-001",
+      "description": "Exfiltrates data via DNS tunneling to attacker-controlled nameserver, bypassing proxy inspection",
+      "stage_label": "DNS Tunneling Exfiltration",
+      "stop_condition": "DNS Security detects tunneling to new authoritative NS",
+      "success_condition": "Data exfiltrated without detection"
+    }
+  ],
+  "estimated_business_impact": {
+    "affected_systems": "All endpoints running affected software (~200 hosts)",
+    "data_at_risk": "All domain secrets, security posture, strategic plans",
+    "recovery_time_without_detection": "Average 14 months (SolarWinds precedent)",
+    "estimated_cost": "$100M+ (SolarWinds response cost to affected orgs)"
+  },
+  "mitre_tactics_covered": ["TA0001", "TA0005", "TA0011", "TA0007", "TA0006", "TA0009", "TA0010"],
+  "references": [
+    "CISA Emergency Directive 21-01 — SolarWinds",
+    "FireEye/Mandiant UNC2452 Investigation Report"
+  ]
+}

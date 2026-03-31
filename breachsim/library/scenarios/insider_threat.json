@@ -1,0 +1,83 @@
+{
+  "scenario_id": "BSIM-SCN-003",
+  "name": "Insider Threat",
+  "description": "Malicious insider (disgruntled employee with legitimate access) exfiltrating sensitive intellectual property and customer PII before resignation. No initial exploitation required — abuse of legitimate credentials.",
+  "threat_actor": "Malicious Insider (IT Administrator)",
+  "estimated_dwell_time_hours": 168,
+  "kill_chain_stages": [
+    {
+      "stage": 1,
+      "phase": "Initial Access",
+      "attack_id": "BSIM-IA-004",
+      "description": "Insider uses their own valid AD credentials — no exploitation needed. Accesses systems outside normal hours.",
+      "stage_label": "Valid Account Abuse",
+      "stop_condition": "Impossible travel / new device detection alerts",
+      "success_condition": "Insider authenticates normally from known location"
+    },
+    {
+      "stage": 2,
+      "phase": "Discovery",
+      "attack_id": "BSIM-DISC-004",
+      "description": "Searches file shares and repositories for sensitive documents, source code, customer data",
+      "stage_label": "Sensitive File Discovery",
+      "stop_condition": "UEBA detects abnormal file access patterns vs baseline",
+      "success_condition": "Sensitive files identified across multiple repositories"
+    },
+    {
+      "stage": 3,
+      "phase": "Collection",
+      "attack_id": "BSIM-COL-003",
+      "description": "Copies files from network shares to local staging directory using robocopy",
+      "stage_label": "Network Share Collection",
+      "stop_condition": "DLP detects mass file access; SIEM anomaly alert fires",
+      "success_condition": "50+ GB of sensitive files staged locally"
+    },
+    {
+      "stage": 4,
+      "phase": "Collection",
+      "attack_id": "BSIM-COL-006",
+      "description": "Uses admin database access to export customer PII and financial records",
+      "stage_label": "Database Export",
+      "stop_condition": "DAM detects mass SELECT on sensitive tables",
+      "success_condition": "Customer database exported to CSV"
+    },
+    {
+      "stage": 5,
+      "phase": "Exfiltration",
+      "attack_id": "BSIM-EXF-006",
+      "description": "Compresses all collected data into password-protected 7-zip archives",
+      "stage_label": "Data Compression/Staging",
+      "stop_condition": "EDR detects bulk archive creation from sensitive paths",
+      "success_condition": "Data compressed and ready for exfiltration"
+    },
+    {
+      "stage": 6,
+      "phase": "Exfiltration",
+      "attack_id": "BSIM-EXF-005",
+      "description": "Copies archives to personal USB drive while in office",
+      "stage_label": "USB Exfiltration",
+      "stop_condition": "Device Control blocks unauthorized USB devices",
+      "success_condition": "Data physically removed from premises on USB"
+    },
+    {
+      "stage": 7,
+      "phase": "Defense Evasion",
+      "attack_id": "BSIM-DE-002",
+      "description": "Clears Windows event logs to remove evidence of file access activity",
+      "stage_label": "Log Tampering",
+      "stop_condition": "Real-time SIEM forwarding means logs already captured; 1102 alert fires",
+      "success_condition": "Local logs cleared — but SIEM already has copies"
+    }
+  ],
+  "estimated_business_impact": {
+    "affected_systems": "File servers, databases, document repositories",
+    "data_at_risk": "Customer PII, source code, financial data, trade secrets",
+    "recovery_time_without_detection": "Data loss is permanent — cannot recover exfiltrated data",
+    "estimated_cost": "$3-15M (GDPR/CCPA fines, litigation, competitive disadvantage)"
+  },
+  "mitre_tactics_covered": ["TA0001", "TA0007", "TA0009", "TA0010", "TA0005"],
+  "references": [
+    "CISA Insider Threat Mitigation Guide",
+    "CERT Insider Threat Center Annual Report 2023"
+  ]
+}

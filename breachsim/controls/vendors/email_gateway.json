@@ -1,0 +1,49 @@
+{
+  "email_gateway_vendors": {
+    "Proofpoint": {
+      "product": "Email Protection + TAP",
+      "base_effectiveness": 0.90,
+      "capabilities": {
+        "attachment_sandbox": 0.92,
+        "url_rewriting": 0.90,
+        "impersonation_detection": 0.88,
+        "dmarc_enforcement": 0.95,
+        "outbound_filtering": 0.85,
+        "archive_scanning": 0.80
+      }
+    },
+    "Microsoft Defender for Office 365": {
+      "product": "MDO Plan 2",
+      "base_effectiveness": 0.82,
+      "capabilities": {
+        "attachment_sandbox": 0.85,
+        "url_rewriting": 0.82,
+        "impersonation_detection": 0.80,
+        "dmarc_enforcement": 0.90,
+        "outbound_filtering": 0.75,
+        "archive_scanning": 0.72
+      }
+    },
+    "Cisco": {
+      "product": "Cisco Email Security (IronPort)",
+      "base_effectiveness": 0.72,
+      "capabilities": {
+        "attachment_sandbox": 0.75,
+        "url_rewriting": 0.70,
+        "impersonation_detection": 0.65,
+        "dmarc_enforcement": 0.85,
+        "outbound_filtering": 0.70
+      }
+    },
+    "Microsoft": {
+      "product": "Exchange Online Protection (Basic)",
+      "base_effectiveness": 0.50,
+      "capabilities": {
+        "attachment_sandbox": 0.55,
+        "url_rewriting": 0.45,
+        "impersonation_detection": 0.40,
+        "dmarc_enforcement": 0.70
+      }
+    }
+  }
+}

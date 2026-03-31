@@ -1,0 +1,501 @@
+{
+  "tactic": "Command and Control",
+  "tactic_id": "TA0011",
+  "attacks": [
+    {
+      "id": "BSIM-C2-001",
+      "name": "Cobalt Strike HTTPS Beacon with Domain Fronting",
+      "description": "Deploys a Cobalt Strike HTTPS beacon using domain fronting via a CDN (Cloudflare, AWS CloudFront) to make C2 traffic appear to originate from a legitimate CDN domain.",
+      "mitre_technique": "T1071.001",
+      "mitre_technique_name": "Application Layer Protocol: Web Protocols",
+      "severity": "critical",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "HTTPS POST to CDN host with mismatched SNI and Host headers",
+          "Regular-interval beacon callbacks",
+          "JA3 fingerprint matching known CS profiles"
+        ],
+        "process": [
+          "Beacon injected into legitimate process (explorer.exe, svchost.exe)"
+        ],
+        "registry": [],
+        "event_ids": [
+          3,
+          7
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "ssl_inspection",
+          "effectiveness": 75
+        },
+        "endpoint_av": {
+          "capability": "network_protection",
+          "effectiveness": 65
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "JA3 hash matching known Cobalt Strike fingerprints",
+          "effectiveness": 75
+        },
+        "edr": {
+          "rule": "Cobalt Strike beacon injected into system process",
+          "effectiveness": 90
+        },
+        "ndr": {
+          "rule": "Domain fronting mismatch and periodic beacon pattern",
+          "effectiveness": 85
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy SSL/TLS inspection to examine HTTPS payloads",
+          "Block known Cobalt Strike JA3 fingerprints at perimeter",
+          "Deploy NDR with ML-based C2 beacon detection"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=proxy | eval ja3_hash=... | where ja3_hash IN (known_cs_ja3_hashes)`",
+          "Palo Alto": "Enable Cortex XDR with Cobalt Strike prevention signatures",
+          "CrowdStrike": "Falcon MalQuery + 'Cobalt Strike Beacon' detection in Falcon Prevent",
+          "Darktrace": "Detect C2 via 'Beaconing Activity to Rare External' model breach"
+        }
+      }
+    },
+    {
+      "id": "BSIM-C2-002",
+      "name": "C2 over DNS TXT Records",
+      "description": "Uses DNS TXT record queries and responses for bidirectional C2 communication. Commands are embedded in DNS responses from attacker's authoritative DNS server.",
+      "mitre_technique": "T1071.004",
+      "mitre_technique_name": "Application Layer Protocol: DNS",
+      "severity": "high",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "DNS TXT queries to attacker-controlled domain",
+          "Large TXT record responses containing encoded data",
+          "Regular DNS query intervals to same domain"
+        ],
+        "process": [
+          "Custom DNS resolver tool",
+          "Malware querying DNS for C2 commands"
+        ],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "dns_filtering",
+          "effectiveness": 80
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "High volume of DNS TXT queries to single domain",
+          "effectiveness": 80
+        },
+        "edr": {
+          "rule": "Process making periodic DNS TXT queries",
+          "effectiveness": 70
+        },
+        "ndr": {
+          "rule": "DNS TXT response with high entropy data",
+          "effectiveness": 85
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Block DNS TXT queries for non-business domains at resolvers",
+          "Deploy DNS Security solution with tunneling detection",
+          "Force all DNS traffic through monitored corporate resolvers"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=dns record_type=TXT | stats count by query | where count > 50`",
+          "Cisco Umbrella": "Enable DNS-over-HTTPS inspection and anomaly detection",
+          "Palo Alto": "DNS Security signature for DNS C2 tunneling",
+          "Infoblox": "BloxOne DNS security for C2 over DNS detection"
+        }
+      }
+    },
+    {
+      "id": "BSIM-C2-003",
+      "name": "Protocol Tunneling over ICMP",
+      "description": "Encodes C2 traffic within ICMP echo request/reply packets. Since most firewalls allow ICMP for ping, this bypasses application-layer inspection tools.",
+      "mitre_technique": "T1572",
+      "mitre_technique_name": "Protocol Tunneling",
+      "severity": "medium",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "ICMP packets with large payloads (>8 bytes standard)",
+          "Regular-interval ICMP to same external host",
+          "High entropy in ICMP data field"
+        ],
+        "process": [
+          "ICMP tunneling client (icmpsh, ptunnel)",
+          "Process using raw sockets for ICMP"
+        ],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "stateful_inspection",
+          "effectiveness": 70
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Large ICMP packets or high-volume ICMP to same external host",
+          "effectiveness": 70
+        },
+        "edr": {
+          "rule": "Process using raw sockets for ICMP communication",
+          "effectiveness": 65
+        },
+        "ndr": {
+          "rule": "ICMP with non-standard payload size or high entropy",
+          "effectiveness": 80
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Block or rate-limit outbound ICMP at perimeter firewall",
+          "Inspect ICMP payload size \u2014 block ICMP replies with payload > 64 bytes",
+          "Alert on ICMP traffic to external IPs from endpoint systems"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=firewall protocol=ICMP bytes > 100 dest_type=external | stats count by src_ip, dest_ip | where count > 100`",
+          "Palo Alto": "Create security policy: inspect ICMP payload, block ICMP with anomalous data lengths",
+          "Snort/Suricata": "Rule: alert icmp any any -> $EXTERNAL_NET any (msg:'ICMP Tunneling Detected'; dsize:>100; sid:9001001;)",
+          "Darktrace": "Detect ICMP tunneling via 'Unusual ICMP Activity' anomaly model"
+        }
+      }
+    },
+    {
+      "id": "BSIM-C2-004",
+      "name": "Encrypted C2 Channel Using Custom Protocol (T1573)",
+      "description": "Implements a custom encrypted C2 protocol over TCP/443 using AES encryption with a hardcoded key. Appears as TLS traffic but is not standard HTTPS.",
+      "mitre_technique": "T1573.001",
+      "mitre_technique_name": "Encrypted Channel: Symmetric Cryptography",
+      "severity": "high",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "Non-standard TLS on TCP/443 (invalid certificate)",
+          "JA3 fingerprint mismatch for expected applications",
+          "Custom binary protocol over standard ports"
+        ],
+        "process": [
+          "Custom malware binary with encrypted comms"
+        ],
+        "registry": [],
+        "event_ids": [
+          3
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "ssl_inspection",
+          "effectiveness": 70
+        },
+        "endpoint_av": {
+          "capability": "network_protection",
+          "effectiveness": 60
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "TLS connections with invalid certificates or JA3 anomalies",
+          "effectiveness": 65
+        },
+        "edr": {
+          "rule": "Process making encrypted channel connections with suspicious binary",
+          "effectiveness": 75
+        },
+        "ndr": {
+          "rule": "Anomalous TLS fingerprint to new external host",
+          "effectiveness": 80
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Enforce SSL inspection for all outbound traffic",
+          "Block connections to hosts with invalid/self-signed certificates",
+          "Deploy JA3/JA3S fingerprinting to detect unusual TLS clients"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=ssl_logs | where ssl_established=1 AND certificate_valid=0`",
+          "Palo Alto": "Enable SSL Forward Proxy for full TLS inspection",
+          "Zeek/Corelight": "Generate JA3 fingerprints and alert on unknown client fingerprints",
+          "CrowdStrike": "Enable 'Custom Encrypted C2' detection in Falcon Prevent"
+        }
+      }
+    },
+    {
+      "id": "BSIM-C2-005",
+      "name": "C2 via Legitimate Cloud Service API (Slack/GitHub)",
+      "description": "Uses legitimate cloud service APIs (Slack, GitHub, Pastebin, Discord) as C2 channels. Commands are posted to attacker-controlled channels/repos and read by malware on compromised hosts.",
+      "mitre_technique": "T1102.002",
+      "mitre_technique_name": "Web Service: Bidirectional Communication",
+      "severity": "high",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "Periodic API calls to slack.com, github.com, pastebin.com from corporate endpoint",
+          "Hardcoded API token in malware binary",
+          "Regular polling of specific GitHub repo or Slack channel"
+        ],
+        "process": [
+          "Custom malware polling cloud service API"
+        ],
+        "registry": [],
+        "event_ids": [
+          3
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "url_filtering",
+          "effectiveness": 50
+        },
+        "endpoint_av": {
+          "capability": "network_protection",
+          "effectiveness": 55
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Process other than approved app making API calls to cloud services",
+          "effectiveness": 60
+        },
+        "edr": {
+          "rule": "Non-standard process making REST API calls to cloud services",
+          "effectiveness": 70
+        },
+        "ndr": {
+          "rule": "Regular-interval API calls to cloud services from endpoint process",
+          "effectiveness": 65
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Implement CASB to monitor cloud service usage by application",
+          "Block unapproved cloud services at proxy layer",
+          "Monitor for access to cloud services from non-standard applications"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=proxy dest IN (slack.com, github.com, pastebin.com) | where app NOT IN (approved_apps)`",
+          "Zscaler": "Enable Cloud App Control: block unapproved API access to collaboration tools",
+          "Palo Alto Prisma": "CASB policy: alert on non-corporate app accessing Slack/GitHub APIs",
+          "Microsoft Defender for Cloud Apps": "Block unsanctioned app usage via CASB governance"
+        }
+      }
+    },
+    {
+      "id": "BSIM-C2-006",
+      "name": "HTTP C2 with Traffic Masquerading as Normal Browsing",
+      "description": "Uses HTTP GET/POST requests that mimic normal browser traffic (user-agent strings, referer headers, common URL patterns) to blend C2 communications with legitimate web browsing.",
+      "mitre_technique": "T1001.003",
+      "mitre_technique_name": "Data Obfuscation: Protocol Impersonation",
+      "severity": "medium",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "HTTP requests with fake browser user-agent from non-browser process",
+          "Periodic HTTP requests with consistent URL patterns",
+          "HTTP responses with embedded commands in HTML comments"
+        ],
+        "process": [
+          "Non-browser process with browser-mimicking HTTP headers"
+        ],
+        "registry": [],
+        "event_ids": [
+          3
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "url_filtering",
+          "effectiveness": 60
+        },
+        "endpoint_av": {
+          "capability": "network_protection",
+          "effectiveness": 55
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Non-browser process using browser User-Agent string",
+          "effectiveness": 70
+        },
+        "edr": {
+          "rule": "HTTP connection with browser UA from non-browser process",
+          "effectiveness": 75
+        },
+        "ndr": {
+          "rule": "User-agent string mismatch with connecting process JA3",
+          "effectiveness": 75
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy proxy solution logging User-Agent strings with process correlation",
+          "Alert on non-browser processes using browser User-Agent strings",
+          "Implement application-aware proxy (SSL inspection + process correlation)"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=proxy cs_useragent=*Mozilla* | join src_ip, process [search sourcetype=endpoint | where process NOT IN (browser_list)]`",
+          "Palo Alto": "App-ID to detect protocol impersonation in HTTP traffic",
+          "Zeek": "Correlate HTTP User-Agent with actual JA3 fingerprint for mismatch detection",
+          "CrowdStrike": "Enable 'HTTP Traffic Masquerading' behavioral detection"
+        }
+      }
+    },
+    {
+      "id": "BSIM-C2-007",
+      "name": "HTTPS C2 over CDN Infrastructure (Domain Fronting)",
+      "description": "Routes C2 traffic through legitimate Content Delivery Network (CDN) infrastructure such as Cloudflare, Amazon CloudFront, or Azure CDN using domain fronting. The outer TLS SNI header references a benign CDN hostname while the Host header redirects to attacker-controlled infrastructure, bypassing URL-based firewall and proxy inspection that relies on SNI for policy enforcement.",
+      "mitre_technique": "T1090.004",
+      "mitre_technique_name": "Proxy: Domain Fronting",
+      "severity": "critical",
+      "kill_chain_phase": "command_and_control",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [
+          "SNI hostname differs from HTTP Host header in TLS session",
+          "High-frequency HTTPS beaconing to CDN IP ranges",
+          "Consistent beacon interval (jitter < 5%) to CDN exit nodes",
+          "Large symmetric POST/GET payloads to CDN endpoints"
+        ],
+        "process": [
+          "curl or PowerShell Invoke-WebRequest to CDN with custom Host header",
+          "Implant beacon thread sleeping at fixed intervals"
+        ],
+        "registry": [],
+        "event_ids": [
+          5156,
+          3,
+          22
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "TLS inspection with SNI/Host header mismatch blocking",
+          "effectiveness": 60
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Alert on TLS connections where SNI and resolved domain differ from Host header destination",
+          "effectiveness": 65
+        },
+        "edr": {
+          "rule": "Process initiates HTTPS connections with custom Host header overriding SNI",
+          "effectiveness": 70
+        },
+        "ndr": {
+          "rule": "JA3 fingerprint of known implant families over CDN IP ranges; beacon interval analysis",
+          "effectiveness": 80
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Enable full TLS inspection on egress proxy to detect SNI/Host mismatch",
+          "Block CDN IP ranges not used by business applications via firewall policy",
+          "Deploy encrypted traffic analysis (ETA) to identify C2 beaconing patterns in TLS without decryption",
+          "Implement strict egress allow-listing by business justification"
+        ],
+        "vendor_specific": {
+          "Palo Alto Networks": "SSL Decryption policy + App-ID for unknown-tcp; Threat Prevention signatures for C2 beacon patterns",
+          "Zscaler": "Enable SSL Inspection + Advanced Threat Protection \u2014 blocks domain fronting SNI mismatch by default",
+          "Cisco Secure Firewall": "Encrypted Visibility Engine (EVE) \u2014 ML-based C2 detection in encrypted traffic without decryption",
+          "Darktrace": "Autonomous Response \u2014 auto-blocks anomalous beaconing patterns to CDN infrastructure",
+          "Splunk": "Alert: `index=proxy dest_category=CDN bytes_out > 10000 | eventstats stdev(interval) as jitter | where jitter < 2`"
+        }
+      }
+    }
+  ]
+}

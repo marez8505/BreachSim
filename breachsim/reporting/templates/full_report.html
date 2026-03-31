@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BreachSim Technical Report — {{ profile.name }}</title>
+<style>
+  :root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-tertiary: #21262d;
+    --border: #30363d;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --accent-blue: #58a6ff;
+    --accent-light: #79c0ff;
+    --color-critical: #ff7b72;
+    --color-high: #ffa657;
+    --color-medium: #f0883e;
+    --color-low: #56d364;
+    --color-prevented: #56d364;
+    --color-detected: #79c0ff;
+    --color-missed: #ff7b72;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg-primary); color: var(--text-primary); line-height: 1.6; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 40px 20px; }
+  header { border-bottom: 2px solid var(--border); padding-bottom: 30px; margin-bottom: 40px; }
+  .header-top { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 20px; }
+  .logo-area h1 { font-size: 2.2em; color: var(--accent-blue); letter-spacing: -0.5px; }
+  .logo-area .subtitle { color: var(--text-secondary); font-size: 0.95em; margin-top: 4px; }
+  .header-meta { text-align: right; color: var(--text-secondary); font-size: 0.9em; }
+  .header-meta strong { color: var(--text-primary); }
+  h2 { font-size: 1.4em; color: var(--accent-light); margin: 40px 0 16px; border-left: 3px solid var(--accent-blue); padding-left: 12px; }
+  h3 { font-size: 1.1em; color: var(--text-primary); margin: 20px 0 10px; }
+  .scores-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 16px; margin: 20px 0; }
+  .score-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 10px; padding: 20px; text-align: center; }
+  .score-card .num { font-size: 2.6em; font-weight: 700; color: var(--accent-blue); line-height: 1; }
+  .score-card .grade { font-size: 1.6em; font-weight: 700; }
+  .score-card .label { color: var(--text-secondary); font-size: 0.85em; margin-top: 6px; }
+  .grade-A { color: #56d364; } .grade-B { color: #79c0ff; } .grade-C { color: #ffa657; } .grade-D { color: #f0883e; } .grade-F { color: #ff7b72; }
+  .posture-badge { display: inline-block; padding: 6px 16px; border-radius: 20px; font-size: 0.9em; font-weight: 600; }
+  .posture-Strong { background: #1a4a2e; color: #56d364; border: 1px solid #56d364; }
+  .posture-Moderate { background: #3a2f1a; color: #ffa657; border: 1px solid #ffa657; }
+  .posture-Weak { background: #3d2020; color: #f0883e; border: 1px solid #f0883e; }
+  .posture-Critical { background: #3d2020; color: #ff7b72; border: 1px solid #ff7b72; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9em; }
+  th { background: var(--bg-secondary); color: var(--accent-blue); padding: 10px 12px; text-align: left; border-bottom: 2px solid var(--border); }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--bg-tertiary); vertical-align: top; }
+  tr:hover td { background: var(--bg-secondary); }
+  .sev-critical { color: var(--color-critical); font-weight: 700; }
+  .sev-high { color: var(--color-high); font-weight: 600; }
+  .sev-medium { color: var(--color-medium); }
+  .sev-low { color: var(--color-low); }
+  .result-PREVENTED { color: var(--color-prevented); } 
+  .result-DETECTED { color: var(--color-detected); }
+  .result-MISSED { color: var(--color-missed); font-weight: 600; }
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 0.8em; font-weight: 600; }
+  .badge-critical { background: #3d2020; color: var(--color-critical); }
+  .badge-high { background: #3d2d1a; color: var(--color-high); }
+  .badge-medium { background: #3d3420; color: var(--color-medium); }
+  .badge-low { background: #1a3d20; color: var(--color-low); }
+  .tactic-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin: 16px 0; }
+  .tactic-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 14px; }
+  .tactic-card .tactic-name { font-size: 0.9em; font-weight: 600; color: var(--accent-light); margin-bottom: 8px; }
+  .tactic-card .coverage-bar { height: 6px; background: var(--bg-tertiary); border-radius: 3px; overflow: hidden; margin: 6px 0; }
+  .tactic-card .coverage-fill { height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--accent-blue), var(--color-prevented)); transition: width 0.3s; }
+  .tactic-card .stats { font-size: 0.8em; color: var(--text-secondary); display: flex; gap: 10px; }
+  .rec-card { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin: 10px 0; }
+  .rec-card .rec-title { font-weight: 600; color: var(--text-primary); margin-bottom: 8px; }
+  .rec-card .rec-technique { font-size: 0.85em; color: var(--text-secondary); margin-bottom: 8px; }
+  .rec-card .immediate-action { background: var(--bg-tertiary); border-left: 3px solid var(--accent-blue); padding: 6px 10px; margin: 4px 0; border-radius: 0 4px 4px 0; font-size: 0.88em; }
+  .vendor-rec { background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 4px; padding: 8px 10px; margin: 4px 0; font-size: 0.85em; font-family: 'Courier New', monospace; }
+  .vendor-name { font-size: 0.8em; color: var(--accent-blue); font-weight: 600; margin-bottom: 4px; font-family: inherit; }
+  footer { border-top: 1px solid var(--border); margin-top: 60px; padding-top: 20px; color: var(--text-secondary); font-size: 0.85em; text-align: center; }
+  .toc { background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 8px; padding: 20px; margin: 20px 0; }
+  .toc ol { padding-left: 20px; } .toc li { margin: 4px 0; } .toc a { color: var(--accent-blue); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  pre { background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 6px; padding: 14px; font-size: 0.85em; overflow-x: auto; color: #e6edf3; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+  <div class="header-top">
+    <div class="logo-area">
+      <h1>🔐 BreachSim</h1>
+      <div class="subtitle">Breach and Attack Simulation Platform — Technical Report</div>
+    </div>
+    <div class="header-meta">
+      <div><strong>Profile:</strong> {{ profile.name }}</div>
+      <div><strong>Generated:</strong> {{ report_generated }}</div>
+      <div><strong>Simulation ID:</strong> {{ simulation.simulation_id }}</div>
+    </div>
+  </div>
+</header>
+
+<div class="toc">
+  <strong>Table of Contents</strong>
+  <ol>
+    <li><a href="#scores">Security Posture Scores</a></li>
+    <li><a href="#control-profile">Control Profile</a></li>
+    <li><a href="#coverage">MITRE ATT&CK Coverage</a></li>
+    <li><a href="#gaps">Gap Analysis</a></li>
+    <li><a href="#remediation">Remediation Recommendations</a></li>
+    <li><a href="#full-results">Full Attack Results</a></li>
+  </ol>
+</div>
+
+<!-- SECTION 1: SCORES -->
+<section id="scores">
+  <h2>1. Security Posture Scores</h2>
+  <p>Severity-weighted scores across {{ simulation.summary.total_attacks }} simulated attack techniques.</p>
+
+  <div class="scores-grid">
+    <div class="score-card">
+      <div class="num">{{ scores.overall_score }}</div>
+      <div class="label">Overall Score</div>
+    </div>
+    <div class="score-card">
+      <div class="num">{{ scores.prevention_score }}</div>
+      <div class="label">Prevention Score</div>
+    </div>
+    <div class="score-card">
+      <div class="num">{{ scores.detection_score }}</div>
+      <div class="label">Detection Score</div>
+    </div>
+    <div class="score-card">
+      <div class="grade grade-{{ scores.grade }}">{{ scores.grade }}</div>
+      <div class="label">Letter Grade</div>
+    </div>
+    <div class="score-card">
+      <div class="label" style="margin-top:10px;">Security Posture</div>
+      <span class="posture-badge posture-{{ scores.posture.replace(' ', '-') }}">{{ scores.posture }}</span>
+    </div>
+  </div>
+
+  <h3>Attack Result Summary</h3>
+  <table>
+    <tr>
+      <th>Total Simulated</th>
+      <th>Prevented ●</th>
+      <th>Detected ◐</th>
+      <th>Missed ✗</th>
+      <th>Prevention Rate</th>
+      <th>Coverage Rate</th>
+    </tr>
+    <tr>
+      <td>{{ simulation.summary.total_attacks }}</td>
+      <td class="result-PREVENTED">{{ simulation.summary.prevented }}</td>
+      <td class="result-DETECTED">{{ simulation.summary.detected }}</td>
+      <td class="result-MISSED">{{ simulation.summary.missed }}</td>
+      <td>{{ "%.1f" | format(simulation.summary.prevention_rate * 100) }}%</td>
+      <td>{{ "%.1f" | format(simulation.summary.coverage_rate * 100) }}%</td>
+    </tr>
+  </table>
+</section>
+
+<!-- SECTION 2: CONTROL PROFILE -->
+<section id="control-profile">
+  <h2>2. Security Control Profile</h2>
+  <p><strong>{{ profile.name }}</strong> — {{ profile.description }}</p>
+  <br>
+  <table>
+    <tr>
+      <th>Control Type</th>
+      <th>Vendor</th>
+    </tr>
+    {% for ctrl_type, vendor in profile.vendors.items() %}
+    <tr>
+      <td>{{ ctrl_type.replace('_', ' ').title() }}</td>
+      <td>{{ vendor }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+
+<!-- SECTION 3: MITRE ATT&CK COVERAGE -->
+<section id="coverage">
+  <h2>3. MITRE ATT&CK Coverage by Tactic</h2>
+  <p>Coverage across {{ coverage.total_techniques }} unique techniques.
+     ● Prevented: {{ coverage.prevented_count }}  ◐ Detected: {{ coverage.detected_count }}  ✗ Missed: {{ coverage.missed_count }}</p>
+
+  <div class="tactic-grid">
+    {% for tactic_name, tc in coverage.tactic_coverage.items() %}
+    <div class="tactic-card">
+      <div class="tactic-name">{{ tactic_name }}</div>
+      <div class="coverage-bar"><div class="coverage-fill" style="width: {{ tc.coverage_pct }}%"></div></div>
+      <div class="stats">
+        <span style="color: var(--color-prevented)">●{{ tc.prevented }}</span>
+        <span style="color: var(--color-detected)">◐{{ tc.detected }}</span>
+        <span style="color: var(--color-missed)">✗{{ tc.missed }}</span>
+        <span>{{ tc.coverage_pct }}%</span>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<!-- SECTION 4: GAP ANALYSIS -->
+<section id="gaps">
+  <h2>4. Gap Analysis</h2>
+  <p><strong>{{ gaps.total_gaps }}</strong> gaps identified out of {{ gaps.total_attacks }} attacks (<strong>{{ gaps.gap_percentage }}% gap rate</strong>)</p>
+
+  <h3>Gaps by Severity</h3>
+  <table>
+    <tr><th>Severity</th><th>Gap Count</th></tr>
+    {% for sev, count in gaps.by_severity.items() %}
+    <tr><td class="sev-{{ sev }}">{{ sev.upper() }}</td><td>{{ count }}</td></tr>
+    {% endfor %}
+  </table>
+
+  <h3>Top Priority Gaps (Prioritized Remediation List)</h3>
+  <table>
+    <tr><th>#</th><th>Attack</th><th>Tactic</th><th>Technique</th><th>Severity</th><th>Vector</th><th>Phase</th></tr>
+    {% for i in range([gaps.prioritized_gaps | length, 25] | min) %}
+    {% set gap = gaps.prioritized_gaps[i] %}
+    <tr>
+      <td>{{ i+1 }}</td>
+      <td>{{ gap.attack_name }}</td>
+      <td>{{ gap.tactic }}</td>
+      <td><a href="https://attack.mitre.org/techniques/{{ gap.mitre_technique.replace('.', '/') }}/" style="color: var(--accent-blue)">{{ gap.mitre_technique }}</a></td>
+      <td><span class="badge badge-{{ gap.severity }}">{{ gap.severity.upper() }}</span></td>
+      <td>{{ gap.attack_vector }}</td>
+      <td>{{ gap.kill_chain_phase }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+
+<!-- SECTION 5: REMEDIATION -->
+<section id="remediation">
+  <h2>5. Remediation Recommendations</h2>
+  <p>Vendor-specific recommendations for top {{ recommendations | length }} gaps, filtered to your deployed stack.</p>
+
+  {% for rec in recommendations[:15] %}
+  <div class="rec-card">
+    <div class="rec-title">
+      <span class="badge badge-{{ rec.severity }}">{{ rec.severity.upper() }}</span>
+      &nbsp; {{ rec.attack_name }}
+      <span style="color: var(--text-secondary); font-size: 0.85em; font-weight: 400;"> — {{ rec.tactic }}</span>
+    </div>
+    <div class="rec-technique">
+      Technique: <a href="{{ rec.mitre_mitigation_url }}" style="color: var(--accent-blue)">{{ rec.mitre_technique }}</a>
+      &nbsp;|&nbsp; Vector: {{ rec.attack_vector }}
+      &nbsp;|&nbsp; Effort: {{ rec.estimated_effort }}
+    </div>
+    {% if rec.immediate_actions %}
+    <strong style="font-size: 0.85em; color: var(--text-secondary);">Immediate Actions:</strong>
+    {% for action in rec.immediate_actions %}
+    <div class="immediate-action">{{ action }}</div>
+    {% endfor %}
+    {% endif %}
+    {% if rec.vendor_specific_recommendations %}
+    <br>
+    <strong style="font-size: 0.85em; color: var(--text-secondary);">Vendor-Specific:</strong>
+    {% for vendor, guidance in rec.vendor_specific_recommendations.items() %}
+    <div class="vendor-rec"><div class="vendor-name">{{ vendor }}</div>{{ guidance }}</div>
+    {% endfor %}
+    {% endif %}
+  </div>
+  {% endfor %}
+</section>
+
+<!-- SECTION 6: FULL RESULTS TABLE -->
+<section id="full-results">
+  <h2>6. Full Attack Simulation Results</h2>
+  <table>
+    <tr><th>Attack ID</th><th>Name</th><th>Tactic</th><th>Technique</th><th>Severity</th><th>Result</th><th>P(Prev)</th><th>P(Det)</th></tr>
+    {% for result in simulation.results %}
+    <tr>
+      <td style="font-family: monospace; font-size: 0.85em;">{{ result.attack_id }}</td>
+      <td>{{ result.attack_name }}</td>
+      <td>{{ result.tactic }}</td>
+      <td style="font-family: monospace; font-size: 0.85em;">{{ result.mitre_technique }}</td>
+      <td><span class="badge badge-{{ result.severity }}">{{ result.severity }}</span></td>
+      <td class="result-{{ result.result }}">{{ result.result }}</td>
+      <td>{{ "%.0f" | format(result.prevention_probability * 100) }}%</td>
+      <td>{{ "%.0f" | format(result.detection_probability * 100) }}%</td>
+    </tr>
+    {% endfor %}
+  </table>
+</section>
+
+<footer>
+  <p>Generated by <strong>BreachSim v1.0.0</strong> | Author: Edward Marez | MIT License</p>
+  <p>Modeled after Picus Security Control Validation concepts. For portfolio and educational use.</p>
+  <p style="margin-top: 8px; font-size: 0.8em;">Source: <a href="https://github.com/edwardmarez/breachsim" style="color: var(--accent-blue)">github.com/edwardmarez/breachsim</a></p>
+</footer>
+
+</div>
+</body>
+</html>

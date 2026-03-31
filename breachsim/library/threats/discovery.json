@@ -1,0 +1,252 @@
+{
+  "tactic": "Discovery",
+  "tactic_id": "TA0007",
+  "attacks": [
+    {
+      "id": "BSIM-DISC-001",
+      "name": "Network Port Scan with Nmap",
+      "description": "Performs a comprehensive TCP SYN scan with OS and service version detection across the internal network to identify live hosts, open ports, and running services.",
+      "mitre_technique": "T1046",
+      "mitre_technique_name": "Network Service Discovery",
+      "severity": "medium",
+      "kill_chain_phase": "reconnaissance",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["High-rate TCP SYN packets to multiple hosts/ports", "ICMP ping sweep to subnet"],
+        "process": ["nmap.exe execution", "Masscan execution"],
+        "registry": [],
+        "event_ids": [4688, 5156, 5157]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 60},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "High-volume network connection attempts from single source", "effectiveness": 80},
+        "edr": {"rule": "Port scanning tool execution detected", "effectiveness": 70},
+        "ndr": {"rule": "Network scan pattern from internal host", "effectiveness": 90}
+      },
+      "remediation": {
+        "immediate": [
+          "Alert on internal hosts generating high-volume SYN packets",
+          "Block scan tools via application whitelisting",
+          "Deploy NDR/IDS with port scan signature detection"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:Security EventCode=5156 | stats dc(dest_port) as ports_scanned by src_ip | where ports_scanned > 50`",
+          "Palo Alto": "Enable threat signature 'Port Scan Detection' in Threat Prevention profile",
+          "Darktrace": "Detect anomalous scanning via behavioral AI baseline",
+          "Elastic": "Detection rule: 'Network Port Scan from Internal Host'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DISC-002",
+      "name": "Active Directory Enumeration via BloodHound",
+      "description": "Uses BloodHound/SharpHound to enumerate all Active Directory objects, group memberships, GPO links, and trust relationships to identify attack paths to Domain Admin.",
+      "mitre_technique": "T1087.002",
+      "mitre_technique_name": "Account Discovery: Domain Account",
+      "severity": "high",
+      "kill_chain_phase": "reconnaissance",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [".zip", ".json"],
+        "network": ["Large volume of LDAP queries to DC", "SMB enumeration of all domain computers"],
+        "process": ["SharpHound.exe", "bloodhound-python execution", "Invoke-BloodHound"],
+        "registry": [],
+        "event_ids": [4624, 4662, 4661]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 60},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Massive LDAP query volume from single host (EventID 4662)", "effectiveness": 75},
+        "edr": {"rule": "BloodHound/SharpHound tool execution", "effectiveness": 85},
+        "ndr": {"rule": "LDAP enumeration flood from non-DC host", "effectiveness": 80}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable LDAP query audit logging on DCs",
+          "Deploy Microsoft Defender for Identity — specifically detects BloodHound queries",
+          "Restrict LDAP access to service accounts only via AD ACLs"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4662 | bucket _time span=60s | stats count by SubjectUserName | where count > 100`",
+          "Microsoft Defender for Identity": "Built-in 'Account enumeration reconnaissance' and 'LDAP query reconnaissance' alerts",
+          "CrowdStrike": "Enable 'Active Directory Enumeration' detection in Identity Protection",
+          "Elastic": "Detection rule: 'Potential LDAP Enumeration via BloodHound'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DISC-003",
+      "name": "System Information Discovery via WMI/PowerShell",
+      "description": "Gathers host information including OS version, hardware, installed software, user accounts, and security product status using WMI queries or PowerShell Get-* cmdlets.",
+      "mitre_technique": "T1082",
+      "mitre_technique_name": "System Information Discovery",
+      "severity": "low",
+      "kill_chain_phase": "reconnaissance",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["wmic os get", "systeminfo.exe", "powershell Get-ComputerInfo", "hostname.exe"],
+        "registry": [],
+        "event_ids": [4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Cluster of system discovery commands executed in short window", "effectiveness": 65},
+        "edr": {"rule": "Rapid execution of multiple discovery commands", "effectiveness": 70},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Baseline normal system administration activity",
+          "Alert on rapid sequential execution of multiple discovery tools",
+          "Use behavioral analytics to detect unusual reconnaissance patterns"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 | bucket _time span=60s | stats dc(Image) as tools by host, user | where tools > 5 AND Image IN (systeminfo*, wmic*, net.exe, whoami*)`",
+          "CrowdStrike": "Enable 'Discovery Command Cluster' behavioral detection",
+          "Microsoft Defender": "Defender for Endpoint: 'Suspicious system enumeration activity'",
+          "Carbon Black": "Watchlist: Multiple discovery tool executions from same process chain"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DISC-004",
+      "name": "File and Directory Enumeration for Sensitive Data",
+      "description": "Searches the filesystem for sensitive files containing credentials, financial data, or intellectual property using dir commands, PowerShell, or find utilities.",
+      "mitre_technique": "T1083",
+      "mitre_technique_name": "File and Directory Discovery",
+      "severity": "medium",
+      "kill_chain_phase": "reconnaissance",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["dir /s /b *.txt *.pdf *.xlsx *password*", "PowerShell Get-ChildItem -Recurse", "find / -name '*.pem'"],
+        "registry": [],
+        "event_ids": [4688, 1, 4663]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Mass file access events across directories by same user in short period", "effectiveness": 65},
+        "edr": {"rule": "Recursive file search with sensitive keyword patterns", "effectiveness": 60},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy Data Loss Prevention (DLP) solution to monitor sensitive file access",
+          "Enable Object Access auditing for sensitive directories",
+          "Classify and restrict access to sensitive files"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4663 | bucket _time span=60s | stats count by SubjectUserName | where count > 100`",
+          "Microsoft Purview": "Deploy sensitivity labels and DLP policies for sensitive file patterns",
+          "Varonis": "Alert on user accessing high volume of sensitive files outside normal baseline",
+          "Elastic": "Detection rule: 'Mass File Deletion on Windows'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DISC-005",
+      "name": "Cloud Storage Bucket Enumeration (AWS S3)",
+      "description": "Enumerates publicly accessible or misconfigured AWS S3 buckets, IAM roles, and EC2 instance metadata to identify exploitable cloud resources.",
+      "mitre_technique": "T1619",
+      "mitre_technique_name": "Cloud Storage Object Discovery",
+      "severity": "high",
+      "kill_chain_phase": "reconnaissance",
+      "attack_vector": "cloud",
+      "indicators": {
+        "file_types": [],
+        "network": ["AWS API calls from unexpected source IP or region", "S3 ListBuckets API call"],
+        "process": ["aws s3 ls", "pacu framework", "S3Scanner execution"],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "AWS CloudTrail: ListBuckets or GetBucketPolicy from unauthorized principal", "effectiveness": 80},
+        "edr": {"rule": null, "effectiveness": 0},
+        "ndr": {"rule": "AWS API enumeration from unknown IP", "effectiveness": 55}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable AWS CloudTrail in all regions",
+          "Enable AWS S3 server access logging",
+          "Use AWS Config to detect public bucket exposure"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=aws:cloudtrail eventName=ListBuckets | where errorCode='' AND NOT src_ip IN (corporate_ips)`",
+          "AWS GuardDuty": "Enable GuardDuty S3 threat detection — detects anomalous bucket access",
+          "Elastic": "Detection rule: 'AWS S3 Bucket Enumeration or Excessive Enumeration'",
+          "Microsoft Sentinel": "AWS connector: Alert on excessive S3 API calls from single identity"
+        }
+      }
+    },
+    {
+      "id": "BSIM-DISC-006",
+      "name": "Password Policy and Domain Trust Enumeration",
+      "description": "Enumerates domain password policy, Kerberos settings, and trust relationships using net commands or PowerShell to identify weak configurations that can be exploited.",
+      "mitre_technique": "T1201",
+      "mitre_technique_name": "Password Policy Discovery",
+      "severity": "low",
+      "kill_chain_phase": "reconnaissance",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["net accounts /domain", "Get-ADDefaultDomainPasswordPolicy", "nltest /domain_trusts"],
+        "registry": [],
+        "event_ids": [4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Domain trust enumeration or password policy query from non-admin", "effectiveness": 55},
+        "edr": {"rule": "Net accounts or nltest execution from workstation", "effectiveness": 60},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Monitor use of net.exe, nltest.exe for domain enumeration",
+          "Implement fine-grained password policies for privileged accounts",
+          "Alert on nltest /domain_trusts from non-DC hosts"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 Image=*nltest* OR (Image=*net.exe* AND CommandLine=*domain_trusts*)`",
+          "Microsoft Defender for Identity": "Alert on 'Domain trust reconnaissance'",
+          "CrowdStrike": "Enable 'Domain Enumeration' detection",
+          "Elastic": "Detection rule: 'Enumeration of Administrator Accounts'"
+        }
+      }
+    }
+  ]
+}

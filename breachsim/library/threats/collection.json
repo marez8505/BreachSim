@@ -1,0 +1,529 @@
+{
+  "tactic": "Collection",
+  "tactic_id": "TA0009",
+  "attacks": [
+    {
+      "id": "BSIM-COL-001",
+      "name": "Email Collection via Exchange PowerShell",
+      "description": "Uses Exchange PowerShell (New-MailboxExportRequest or Search-Mailbox) to search and export emails from target mailboxes to a PST file or accessible share for later exfiltration.",
+      "mitre_technique": "T1114.002",
+      "mitre_technique_name": "Email Collection: Remote Email Collection",
+      "severity": "high",
+      "kill_chain_phase": "collection",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [
+          ".pst",
+          ".ost"
+        ],
+        "network": [
+          "Exchange PowerShell remoting"
+        ],
+        "process": [
+          "New-MailboxExportRequest execution",
+          "Search-Mailbox cmdlet",
+          "Exchange EWS API access"
+        ],
+        "registry": [],
+        "event_ids": [
+          4688,
+          4648,
+          1
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Mailbox export request created by non-admin user",
+          "effectiveness": 80
+        },
+        "edr": {
+          "rule": "Exchange PowerShell cmdlets used for bulk mailbox access",
+          "effectiveness": 70
+        },
+        "ndr": {
+          "rule": "Bulk email download via Exchange protocol",
+          "effectiveness": 60
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Restrict mailbox export rights to Exchange admins only",
+          "Alert on New-MailboxExportRequest in Exchange audit logs",
+          "Enable Microsoft 365 Unified Audit Log for Exchange operations"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=MSExchange* New-MailboxExportRequest | where user NOT IN (exchange_admins)`",
+          "Microsoft Defender for Office 365": "Enable Exchange audit logging \u2014 alert on bulk mailbox access",
+          "Microsoft Sentinel": "Use 'Office 365' connector \u2014 analytic rule for suspicious mailbox enumeration",
+          "Elastic": "Detection rule: 'Microsoft Exchange Transport Agent Install'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-COL-002",
+      "name": "Automated Bulk File Collection with Staging",
+      "description": "Recursively searches and copies sensitive files (documents, source code, config files) to a staging directory for later compression and exfiltration. Often uses robocopy or custom scripts.",
+      "mitre_technique": "T1005",
+      "mitre_technique_name": "Data from Local System",
+      "severity": "high",
+      "kill_chain_phase": "collection",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [
+          ".docx",
+          ".xlsx",
+          ".pdf",
+          ".pem",
+          ".config"
+        ],
+        "network": [],
+        "process": [
+          "robocopy /E staging copying many files",
+          "xcopy /S /E",
+          "Bulk file read activity"
+        ],
+        "registry": [],
+        "event_ids": [
+          4663,
+          4660
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Mass file read/copy events by single user in short time window",
+          "effectiveness": 75
+        },
+        "edr": {
+          "rule": "Bulk file collection and staging activity",
+          "effectiveness": 70
+        },
+        "ndr": {
+          "rule": null,
+          "effectiveness": 0
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy UEBA to baseline normal file access rates per user",
+          "Enable Object Access auditing on sensitive file repositories",
+          "Deploy DLP solution monitoring for bulk file copy operations"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4663 ObjectType=File | bucket _time span=5m | stats count by SubjectUserName | where count > 500`",
+          "Varonis": "Alert: 'Abnormal file access pattern \u2014 potential data collection'",
+          "Microsoft Purview": "Enable Insider Risk Management policy for bulk file operations",
+          "Carbon Black": "Watchlist: robocopy.exe or xcopy.exe accessing sensitive file paths"
+        }
+      }
+    },
+    {
+      "id": "BSIM-COL-003",
+      "name": "Network Shared Drive Data Collection",
+      "description": "Maps and traverses network file shares to collect sensitive data from multiple systems simultaneously, using the compromised account's access rights to SMB/NFS shares.",
+      "mitre_technique": "T1039",
+      "mitre_technique_name": "Data from Network Shared Drive",
+      "severity": "high",
+      "kill_chain_phase": "collection",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [
+          ".docx",
+          ".xlsx",
+          ".pdf"
+        ],
+        "network": [
+          "Mass SMB read operations across multiple shares",
+          "Net use mapping of multiple drives"
+        ],
+        "process": [
+          "net use Z: \\\\server\\share",
+          "Mass file access from single host"
+        ],
+        "registry": [],
+        "event_ids": [
+          5140,
+          5145,
+          4663
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "stateful_inspection",
+          "effectiveness": 45
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Single user reading large number of files from multiple shares (EventID 5145)",
+          "effectiveness": 75
+        },
+        "edr": {
+          "rule": "Large volume of file read operations across network shares",
+          "effectiveness": 65
+        },
+        "ndr": {
+          "rule": "SMB mass read from single host to multiple file servers",
+          "effectiveness": 80
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Implement least-privilege access on all file shares",
+          "Alert on mass file read operations exceeding baseline",
+          "Deploy NDR/NTA solution for east-west SMB monitoring"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=5145 | bucket _time span=1m | stats dc(ObjectName) by SubjectUserName | where dc > 100`",
+          "Palo Alto": "Enable User-ID based traffic monitoring for SMB anomalies",
+          "Varonis": "Alert on 'User accessing files across multiple shares above baseline'",
+          "Elastic": "Detection rule: 'Potential Data Collection via Directory Traversal'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-COL-004",
+      "name": "Audio/Screen Capture via Endpoint Compromise",
+      "description": "Uses malware or post-exploitation framework to capture screenshots and audio/video from the compromised endpoint's webcam and microphone for espionage purposes.",
+      "mitre_technique": "T1113",
+      "mitre_technique_name": "Screen Capture",
+      "severity": "medium",
+      "kill_chain_phase": "collection",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [
+          ".png",
+          ".jpg",
+          ".avi",
+          ".mp4"
+        ],
+        "network": [
+          "Periodic upload of screenshot files to C2"
+        ],
+        "process": [
+          "Unexpected process accessing DirectX/BitBlt APIs",
+          "Process accessing audio device"
+        ],
+        "registry": [],
+        "event_ids": [
+          4688,
+          1
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "endpoint_av": {
+          "capability": "behavior_blocking",
+          "effectiveness": 65
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Process accessing screen capture APIs from suspicious location",
+          "effectiveness": 50
+        },
+        "edr": {
+          "rule": "Non-standard process accessing screen capture or audio APIs",
+          "effectiveness": 70
+        },
+        "ndr": {
+          "rule": "Periodic upload of image/video files to external host",
+          "effectiveness": 55
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy endpoint solution monitoring API-level access to screen/audio",
+          "Alert on processes accessing BitBlt (GDI screen capture) unexpectedly",
+          "Implement application control to prevent unauthorized media capture tools"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=10 CallTrace=*gdi32.dll* | where SourceImage NOT IN (known_media_apps)`",
+          "CrowdStrike": "Enable 'Screen Capture' behavioral detection indicator",
+          "SentinelOne": "Enable 'Audio/Video Capture' prevention in policy",
+          "Elastic": "Detection rule: 'Suspicious GDI Screen Capture'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-COL-005",
+      "name": "Clipboard Data Harvesting",
+      "description": "Continuously monitors and captures clipboard contents to harvest credentials, sensitive data, or crypto wallet addresses that users copy-paste during their session.",
+      "mitre_technique": "T1115",
+      "mitre_technique_name": "Clipboard Data",
+      "severity": "medium",
+      "kill_chain_phase": "collection",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": [
+          "Process registering clipboard format listener",
+          "SetClipboardViewer API calls from unexpected process"
+        ],
+        "registry": [],
+        "event_ids": [
+          1,
+          4688
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "endpoint_av": {
+          "capability": "behavior_blocking",
+          "effectiveness": 55
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Process accessing clipboard APIs from unexpected user context",
+          "effectiveness": 45
+        },
+        "edr": {
+          "rule": "Clipboard access from non-standard application",
+          "effectiveness": 65
+        },
+        "ndr": {
+          "rule": null,
+          "effectiveness": 0
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy browser isolation for high-risk operations (banking, credentials)",
+          "Monitor clipboard API access via Sysmon or EDR API hooks",
+          "Use password manager with auto-fill (never copy-paste passwords)"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 Image=*.exe CommandLine=*clipboard* OR *GetClipboard*`",
+          "CrowdStrike": "Custom IOA: process accessing OpenClipboard API unexpectedly",
+          "Zscaler": "Enable Browser Isolation for all corporate web applications",
+          "Microsoft Defender": "Use Controlled Folder Access to protect clipboard from unauthorized apps"
+        }
+      }
+    },
+    {
+      "id": "BSIM-COL-006",
+      "name": "Database Credential and Schema Extraction",
+      "description": "Queries SQL Server, MySQL, or PostgreSQL databases to extract sensitive data including user credentials, PII, financial records, and schema information for staging and exfiltration.",
+      "mitre_technique": "T1213",
+      "mitre_technique_name": "Data from Information Repositories",
+      "severity": "critical",
+      "kill_chain_phase": "collection",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [
+          ".sql",
+          ".csv"
+        ],
+        "network": [
+          "SQL queries dumping entire tables",
+          "Mass SELECT from sensitive tables"
+        ],
+        "process": [
+          "sqlcmd.exe -Q SELECT * FROM users",
+          "mysqldump",
+          "pg_dump for full database dump"
+        ],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": "stateful_inspection",
+          "effectiveness": 55
+        },
+        "endpoint_av": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "waf": {
+          "capability": "sql_injection_detection",
+          "effectiveness": 70
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Mass SQL SELECT statements returning large result sets from single user",
+          "effectiveness": 70
+        },
+        "edr": {
+          "rule": "Database dump utility execution detected",
+          "effectiveness": 65
+        },
+        "ndr": {
+          "rule": "Large SQL result set transfer over network",
+          "effectiveness": 75
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Implement Database Activity Monitoring (DAM) solution",
+          "Enable SQL Server audit logs for sensitive table access",
+          "Restrict database accounts to minimum required permissions"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=mssql | eval rows_returned=tonumber(rows) | where rows_returned > 10000`",
+          "Imperva": "Deploy SecureSphere DAM with anomalous query detection policy",
+          "AWS RDS": "Enable Performance Insights and CloudWatch alerts for mass SELECT operations",
+          "Elastic": "Detection rule: 'Database Query Anomaly \u2014 Bulk Data Extract'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-COL-007",
+      "name": "Browser Credential and Cookie Harvesting",
+      "description": "Extracts saved credentials, session cookies, and browsing history from Chromium-based and Firefox browser profiles by reading SQLite databases and decrypting stored data using DPAPI or NSS libraries. Yields valid session tokens for web applications and SSO portals without requiring authentication.",
+      "mitre_technique": "T1539",
+      "mitre_technique_name": "Steal Web Session Cookie",
+      "severity": "high",
+      "kill_chain_phase": "collection",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [
+          ".sqlite",
+          ".db",
+          "Login Data",
+          "Cookies"
+        ],
+        "network": [
+          "Unusual authenticated web requests using harvested cookies"
+        ],
+        "process": [
+          "Access to %APPDATA%\\Local\\Google\\Chrome\\User Data\\Default\\Login Data",
+          "Access to %APPDATA%\\Roaming\\Mozilla\\Firefox\\Profiles",
+          "CryptUnprotectData API calls from non-browser process",
+          "sqlite3.exe or embedded SQLite library usage"
+        ],
+        "registry": [
+          "HKCU\\Software\\Google\\Chrome"
+        ],
+        "event_ids": [
+          4663,
+          4656,
+          1
+        ]
+      },
+      "prevention_controls": {
+        "email_gateway": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "firewall": {
+          "capability": null,
+          "effectiveness": 0
+        },
+        "endpoint_av": {
+          "capability": "Behavioral detection of browser database access from foreign processes",
+          "effectiveness": 55
+        },
+        "waf": {
+          "capability": null,
+          "effectiveness": 0
+        }
+      },
+      "detection_controls": {
+        "siem": {
+          "rule": "Non-browser process reads Chrome Login Data or Firefox key4.db files",
+          "effectiveness": 75
+        },
+        "edr": {
+          "rule": "CryptUnprotectData called by process outside browser executable path",
+          "effectiveness": 80
+        },
+        "ndr": {
+          "rule": "Session token reuse from new IP or user-agent mismatch",
+          "effectiveness": 65
+        }
+      },
+      "remediation": {
+        "immediate": [
+          "Enable audit object access on browser profile directories",
+          "Deploy application control to block unauthorized SQLite access to browser stores",
+          "Enforce hardware-bound credential protection (Windows Hello, passkeys)",
+          "Implement short session token lifetimes and re-authentication for sensitive actions"
+        ],
+        "vendor_specific": {
+          "CrowdStrike Falcon": "Custom IOA: process reads Chrome Login Data outside chrome.exe tree \u2014 alert + block",
+          "Microsoft Defender for Endpoint": "Attack Surface Reduction rule: block credential stealing from LSASS and browser stores",
+          "Splunk": "Alert: ",
+          "Elastic": "Detection rule: Suspicious Browser Child Process or Credential Access via Browser",
+          "SentinelOne": "STAR rule: process reads multiple browser credential files within 60 seconds"
+        }
+      }
+    }
+  ]
+}

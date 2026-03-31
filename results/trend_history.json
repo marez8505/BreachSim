@@ -1,0 +1,38 @@
+[
+  {
+    "timestamp": "2026-03-31T18:27:09.835465+00:00",
+    "label": null,
+    "simulation_id": "BSIM-1774981629",
+    "profile_name": "Enterprise Advanced",
+    "profile_id": "ENT-ADV",
+    "overall_score": 65.1,
+    "prevention_score": 36.5,
+    "detection_score": 100.0,
+    "grade": "D",
+    "posture": "Weak",
+    "attack_counts": {
+      "total": 77,
+      "prevented": 28,
+      "detected": 49,
+      "missed": 0
+    }
+  },
+  {
+    "timestamp": "2026-03-31T18:27:09.922742+00:00",
+    "label": null,
+    "simulation_id": "BSIM-1774981629",
+    "profile_name": "Enterprise Basic",
+    "profile_id": "ENT-BASIC",
+    "overall_score": 49.5,
+    "prevention_score": 27.5,
+    "detection_score": 76.4,
+    "grade": "F",
+    "posture": "Critical Risk",
+    "attack_counts": {
+      "total": 77,
+      "prevented": 21,
+      "detected": 43,
+      "missed": 13
+    }
+  }
+]

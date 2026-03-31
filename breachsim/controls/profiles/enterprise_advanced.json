@@ -1,0 +1,53 @@
+{
+  "profile_name": "Enterprise Advanced",
+  "profile_id": "ENT-ADV",
+  "description": "Enterprise organization with a mature, next-generation security stack including NGFW with IPS, EDR, SIEM with tuned rules, email security gateway, WAF, and NDR.",
+  "controls": {
+    "firewall": {
+      "vendor": "Palo Alto",
+      "model": "PA-5200 Series",
+      "capabilities": ["stateful_inspection", "ips", "url_filtering", "ssl_decryption", "threat_prevention", "wildfire", "dns_filtering", "geo_blocking"],
+      "enabled_features": ["ips", "url_filtering", "threat_prevention", "wildfire", "dns_filtering"],
+      "effectiveness_modifier": 1.0
+    },
+    "siem": {
+      "vendor": "Splunk",
+      "product": "Splunk Enterprise Security",
+      "capabilities": ["log_collection", "correlation_rules", "notable_events", "risk_based_alerting", "ueba"],
+      "custom_rules": 150,
+      "log_sources_configured": 25,
+      "effectiveness_modifier": 0.90
+    },
+    "edr": {
+      "vendor": "CrowdStrike",
+      "product": "Falcon Insight + Prevent",
+      "capabilities": ["process_monitoring", "behavioral_detection", "ml_detection", "response_actions", "exploit_prevention", "ransomware_protection", "credential_protection"],
+      "prevention_mode": true,
+      "effectiveness_modifier": 0.95
+    },
+    "email_gateway": {
+      "vendor": "Proofpoint",
+      "product": "Email Protection + TAP",
+      "capabilities": ["attachment_sandbox", "url_rewriting", "impersonation_detection", "dmarc_enforcement", "outbound_filtering"],
+      "effectiveness_modifier": 0.90
+    },
+    "waf": {
+      "vendor": "Imperva",
+      "product": "Cloud WAF",
+      "capabilities": ["sql_injection_detection", "xss_prevention", "virtual_patching", "web_shell_detection", "bot_management"],
+      "effectiveness_modifier": 0.85
+    },
+    "ndr": {
+      "vendor": "Darktrace",
+      "product": "Enterprise Immune System",
+      "capabilities": ["behavioral_ai", "c2_detection", "lateral_movement_detection", "anomaly_detection"],
+      "effectiveness_modifier": 0.80
+    },
+    "endpoint_av": {
+      "vendor": "CrowdStrike",
+      "product": "Falcon Prevent (NGAV)",
+      "capabilities": ["signature_detection", "ml_detection", "behavior_blocking", "exploit_prevention", "macro_blocking", "ransomware_protection", "amsi_protection", "tamper_protection"],
+      "effectiveness_modifier": 0.95
+    }
+  }
+}

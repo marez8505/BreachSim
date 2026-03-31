@@ -1,0 +1,332 @@
+{
+  "tactic": "Initial Access",
+  "tactic_id": "TA0001",
+  "attacks": [
+    {
+      "id": "BSIM-IA-001",
+      "name": "Spearphishing with Malicious Attachment (DOCM)",
+      "description": "Delivers a macro-enabled Word document via email containing an obfuscated VBA macro that downloads and executes a second-stage payload from a remote server.",
+      "mitre_technique": "T1566.001",
+      "mitre_technique_name": "Phishing: Spearphishing Attachment",
+      "severity": "high",
+      "kill_chain_phase": "delivery",
+      "attack_vector": "email",
+      "indicators": {
+        "file_types": [".docm", ".xlsm"],
+        "network": ["HTTP download from external IP", "POST to C2 domain"],
+        "process": ["WINWORD.EXE spawning powershell.exe", "mshta.exe execution"],
+        "registry": [],
+        "event_ids": [4688, 1, 11]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": "attachment_sandbox", "effectiveness": 85},
+        "firewall": {"capability": "url_filtering", "effectiveness": 60},
+        "endpoint_av": {"capability": "macro_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Process creation: Office app spawning scripting engine", "effectiveness": 75},
+        "edr": {"rule": "Suspicious Office child process", "effectiveness": 90},
+        "ndr": {"rule": "HTTP download after email delivery", "effectiveness": 50}
+      },
+      "remediation": {
+        "immediate": [
+          "Block macro-enabled attachments at email gateway",
+          "Disable macros in Office via Group Policy (GPO)"
+        ],
+        "vendor_specific": {
+          "Splunk": "Add alert: `sourcetype=WinEventLog:Sysmon EventCode=1 ParentImage=*WINWORD.EXE Image=*powershell.exe`",
+          "CrowdStrike": "Enable 'Suspicious Office Application Behavior' prevention policy",
+          "Palo Alto": "Enable WildFire inline ML for email attachments",
+          "Microsoft Defender": "Enable ASR rule 'Block Office applications from creating child processes'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-002",
+      "name": "Spearphishing Link with Credential Harvesting Page",
+      "description": "Sends a targeted email with a link to a spoofed login page designed to capture credentials. The page mimics Microsoft 365 or corporate VPN login portals.",
+      "mitre_technique": "T1566.002",
+      "mitre_technique_name": "Phishing: Spearphishing Link",
+      "severity": "high",
+      "kill_chain_phase": "delivery",
+      "attack_vector": "email",
+      "indicators": {
+        "file_types": [],
+        "network": ["HTTP GET to lookalike domain", "POST of credentials to attacker server"],
+        "process": ["browser.exe accessing external URL"],
+        "registry": [],
+        "event_ids": [4624, 4625]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": "url_rewriting", "effectiveness": 80},
+        "firewall": {"capability": "url_filtering", "effectiveness": 55},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Failed login followed by successful login from new IP", "effectiveness": 70},
+        "edr": {"rule": "Browser process connecting to newly registered domain", "effectiveness": 45},
+        "ndr": {"rule": "DNS query for lookalike domain", "effectiveness": 65}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable URL rewriting and sandboxing in email gateway",
+          "Deploy FIDO2/MFA to prevent credential replay"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4624 LogonType=3 | stats count by src_ip, user | where count > 5`",
+          "Proofpoint": "Enable URL Defense with time-of-click analysis",
+          "Microsoft Defender": "Enable Safe Links with real-time URL detonation",
+          "Palo Alto": "Enable DNS Security with URL category blocking for newly registered domains"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-003",
+      "name": "Exploit Public-Facing Web Application (Log4Shell)",
+      "description": "Exploits a critical remote code execution vulnerability in Apache Log4j (CVE-2021-44228) via JNDI injection in HTTP headers, allowing unauthenticated RCE.",
+      "mitre_technique": "T1190",
+      "mitre_technique_name": "Exploit Public-Facing Application",
+      "severity": "critical",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["JNDI LDAP outbound connection", "DNS lookup to attacker-controlled domain", "HTTP request with ${jndi: in User-Agent"],
+        "process": ["java.exe spawning cmd.exe", "unexpected child process of application server"],
+        "registry": [],
+        "event_ids": [4688, 3]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "ips", "effectiveness": 80},
+        "endpoint_av": {"capability": "exploit_prevention", "effectiveness": 65},
+        "waf": {"capability": "virtual_patching", "effectiveness": 90}
+      },
+      "detection_controls": {
+        "siem": {"rule": "JNDI injection string in HTTP headers or application logs", "effectiveness": 85},
+        "edr": {"rule": "Java process spawning unexpected child process", "effectiveness": 80},
+        "ndr": {"rule": "LDAP outbound from web server to external IP", "effectiveness": 70}
+      },
+      "remediation": {
+        "immediate": [
+          "Apply Log4j patch (upgrade to 2.17.1+)",
+          "Block JNDI lookup via WAF virtual patch rule",
+          "Block outbound LDAP/RMI from web servers at firewall"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `index=web_logs | regex _raw=\"(?i)\\$\\{jndi:\"` with high priority",
+          "CrowdStrike": "Enable 'Log4Shell Detection and Prevention' in Falcon sensor policy",
+          "Palo Alto": "Enable Threat Prevention signature 91820 for Log4Shell detection",
+          "Elastic": "Use detection rule 'Log4Shell RCE Attempt via HTTP Request' (EQL)"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-004",
+      "name": "Valid Account Abuse — Stolen VPN Credentials",
+      "description": "Uses harvested or purchased VPN credentials to authenticate to the corporate network from an external IP. Avoids most perimeter controls by using legitimate credentials.",
+      "mitre_technique": "T1078.003",
+      "mitre_technique_name": "Valid Accounts: Local Accounts",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["VPN authentication from new/foreign IP", "Concurrent sessions from geographically impossible locations"],
+        "process": [],
+        "registry": [],
+        "event_ids": [4624, 4625, 4648]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "geo_blocking", "effectiveness": 40},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Impossible travel: same user from two geographically distant IPs within 1 hour", "effectiveness": 80},
+        "edr": {"rule": null, "effectiveness": 0},
+        "ndr": {"rule": "Authentication from new IP geolocation", "effectiveness": 60}
+      },
+      "remediation": {
+        "immediate": [
+          "Enforce MFA on all VPN/remote access endpoints",
+          "Implement geo-restriction policies for VPN access",
+          "Deploy identity threat detection (ITDR) solution"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=vpn_auth | bucket _time span=1h | stats dc(src_ip) by user | where dc(src_ip) > 2`",
+          "CrowdStrike": "Enable Identity Protection module for impossible travel detection",
+          "Microsoft Sentinel": "Enable 'Anomalous Login' analytic rule from UEBA insights",
+          "Okta": "Enable ThreatInsight to block suspicious authentication patterns"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-005",
+      "name": "Drive-by Compromise via Malicious Ad (Malvertising)",
+      "description": "User visits a legitimate website displaying a malicious advertisement that exploits a browser or plugin vulnerability to silently install malware without user interaction.",
+      "mitre_technique": "T1189",
+      "mitre_technique_name": "Drive-by Compromise",
+      "severity": "medium",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "web",
+      "indicators": {
+        "file_types": [".js", ".swf"],
+        "network": ["Browser connecting to ad network CDN", "Redirect chain to exploit kit landing page"],
+        "process": ["browser.exe spawning wscript.exe", "iexplore.exe spawning cmd.exe"],
+        "registry": [],
+        "event_ids": [4688, 1, 11]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "url_filtering", "effectiveness": 70},
+        "endpoint_av": {"capability": "browser_protection", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Browser spawning unexpected child process", "effectiveness": 70},
+        "edr": {"rule": "Exploit behavior in browser process", "effectiveness": 85},
+        "ndr": {"rule": "Redirect chain to known exploit kit domain", "effectiveness": 60}
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy ad-blocking via web proxy/DNS filtering",
+          "Keep browsers and plugins fully patched",
+          "Enable browser isolation technology"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 ParentImage=*chrome.exe OR *firefox.exe Image=*cmd.exe OR *powershell.exe`",
+          "CrowdStrike": "Enable Exploit Guard and browser process protections in prevention policy",
+          "Palo Alto": "Enable URL filtering category 'malware' and 'command-and-control' blocking",
+          "Zscaler": "Enable Browser Isolation for high-risk URL categories"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-006",
+      "name": "Supply Chain Software Compromise (Backdoored Update)",
+      "description": "Attacker compromises a legitimate software vendor and injects malicious code into an update package. When organizations apply the update, the backdoor is installed automatically.",
+      "mitre_technique": "T1195.002",
+      "mitre_technique_name": "Supply Chain Compromise: Compromise Software Supply Chain",
+      "severity": "critical",
+      "kill_chain_phase": "delivery",
+      "attack_vector": "software_update",
+      "indicators": {
+        "file_types": [".msi", ".exe", ".dll"],
+        "network": ["Beacon to attacker C2 after software install", "Unexpected outbound connection from trusted software"],
+        "process": ["Trusted application spawning powershell.exe", "DLL loaded with unexpected digital signature"],
+        "registry": ["New service registered by known software"],
+        "event_ids": [4688, 7045, 7036]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "threat_prevention", "effectiveness": 30},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 35},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Trusted software process initiating unexpected network connections", "effectiveness": 55},
+        "edr": {"rule": "Anomalous behavior from signed/trusted executable", "effectiveness": 60},
+        "ndr": {"rule": "Known software communicating with new external destination", "effectiveness": 50}
+      },
+      "remediation": {
+        "immediate": [
+          "Verify software update integrity via hash/signature before deployment",
+          "Monitor software update channels for anomalies",
+          "Implement application whitelisting with strict vendor signing requirements"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `index=endpoint sourcetype=WinEventLog EventCode=7045 | where NOT (ServiceName IN known_services)`",
+          "CrowdStrike": "Enable Custom IOC management for known-compromised hashes from vendor advisories",
+          "Palo Alto": "Enable WildFire for unknown DLL/executable analysis",
+          "Microsoft Defender": "Enable Tamper Protection and application control (WDAC)"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-007",
+      "name": "External Remote Services — Exposed RDP",
+      "description": "Attacker discovers and brute-forces or credential-stuffs an internet-exposed RDP service to gain initial foothold in the organization.",
+      "mitre_technique": "T1133",
+      "mitre_technique_name": "External Remote Services",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["Multiple failed RDP authentications from single external IP", "RDP connection from unknown external IP"],
+        "process": ["tscon.exe", "mstsc.exe connecting to internal systems"],
+        "registry": [],
+        "event_ids": [4624, 4625, 4648, 1149]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 85},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Multiple failed RDP logins followed by success from same source", "effectiveness": 85},
+        "edr": {"rule": "RDP login from new/external IP address", "effectiveness": 70},
+        "ndr": {"rule": "Port 3389 connection from external IP", "effectiveness": 90}
+      },
+      "remediation": {
+        "immediate": [
+          "Block RDP (port 3389) at the perimeter firewall",
+          "Require VPN with MFA before allowing RDP access",
+          "Deploy RDP gateway with NLA enforcement"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4625 LogonType=10 | stats count by src_ip | where count > 10`",
+          "CrowdStrike": "Deploy RDP Brute Force Protection in prevention policies",
+          "Palo Alto": "Create security policy blocking inbound TCP/3389 from untrusted zones",
+          "Microsoft Defender": "Enable Attack Surface Reduction rule to block RDP from internet"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IA-008",
+      "name": "Trusted Relationship Compromise (MSP/Third Party)",
+      "description": "Attacker compromises a Managed Service Provider (MSP) or trusted third-party vendor that has privileged access to the target network, using that trust relationship as initial access.",
+      "mitre_technique": "T1199",
+      "mitre_technique_name": "Trusted Relationship",
+      "severity": "critical",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "trusted_third_party",
+      "indicators": {
+        "file_types": [],
+        "network": ["Connection from MSP management platform IP", "RMM tool used outside maintenance window"],
+        "process": ["Remote management agent spawning unexpected processes"],
+        "registry": [],
+        "event_ids": [4624, 4688, 7045]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 50},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "RMM tool activity outside approved maintenance window", "effectiveness": 65},
+        "edr": {"rule": "Unexpected process spawned from remote management agent", "effectiveness": 70},
+        "ndr": {"rule": "MSP management traffic to new internal systems", "effectiveness": 55}
+      },
+      "remediation": {
+        "immediate": [
+          "Enforce JIT (Just-in-Time) access for all third-party vendors",
+          "Implement vendor access monitoring and session recording",
+          "Review and restrict MSP tool permissions to least privilege"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4624 | where src_ip IN (msp_ip_list) AND date_hour NOT IN (0,1,2,3,4,5,6)`",
+          "CrowdStrike": "Use Falcon Discover to track remote management tool activity",
+          "CyberArk": "Implement Privileged Access Management for all vendor sessions",
+          "Microsoft Sentinel": "Enable 'Third-party privileged access anomaly' detection rule"
+        }
+      }
+    }
+  ]
+}

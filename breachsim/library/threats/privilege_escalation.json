@@ -1,0 +1,251 @@
+{
+  "tactic": "Privilege Escalation",
+  "tactic_id": "TA0004",
+  "attacks": [
+    {
+      "id": "BSIM-PRIV-001",
+      "name": "UAC Bypass via Event Viewer COM Interface",
+      "description": "Exploits the Event Viewer COM interface to execute a payload with elevated privileges by hijacking HKCU registry key before mmc.exe auto-elevates. No UAC prompt shown to user.",
+      "mitre_technique": "T1548.002",
+      "mitre_technique_name": "Abuse Elevation Control Mechanism: Bypass User Account Control",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".exe", ".dll"],
+        "network": [],
+        "process": ["eventvwr.exe spawning unexpected process", "mmc.exe with high integrity level"],
+        "registry": ["HKCU\\Software\\Classes\\mscfile\\shell\\open\\command"],
+        "event_ids": [4688, 1, 13]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Registry modification to mscfile handler followed by eventvwr execution", "effectiveness": 80},
+        "edr": {"rule": "UAC bypass behavior detected (auto-elevation abuse)", "effectiveness": 85},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Set UAC to 'Always notify' (highest level) in Group Policy",
+          "Monitor for HKCU registry key hijacking of COM interfaces"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=13 TargetObject=*mscfile*shell*command* | join ProcessId [search EventCode=1 Image=*eventvwr*]`",
+          "CrowdStrike": "Enable 'UAC Bypass' prevention and detection indicators",
+          "Microsoft Defender": "Enable ASR rule 'Block persistence through WMI event subscription'",
+          "Elastic": "Detection rule: 'Bypass UAC via Event Viewer'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PRIV-002",
+      "name": "Token Impersonation — SeImpersonatePrivilege Abuse",
+      "description": "Exploits the SeImpersonatePrivilege granted to service accounts. Uses a technique like PrintSpoofer or Juicy Potato to impersonate SYSTEM token from a service-level user context.",
+      "mitre_technique": "T1134.001",
+      "mitre_technique_name": "Access Token Manipulation: Token Impersonation/Theft",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".exe"],
+        "network": [],
+        "process": ["PrintSpoofer.exe", "JuicyPotato.exe", "Process running as SYSTEM from service account context"],
+        "registry": [],
+        "event_ids": [4688, 4624, 4672]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "exploit_prevention", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Service account creating process with SYSTEM-level privileges", "effectiveness": 70},
+        "edr": {"rule": "Token privilege escalation from service context", "effectiveness": 80},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Remove SeImpersonatePrivilege from service accounts where not required",
+          "Apply Windows patches addressing Potato attack vectors",
+          "Monitor for SYSTEM token creation by non-SYSTEM parent processes"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4688 SubjectUserName=*$ | where NewProcessName LIKE '%cmd%' AND TokenElevationType=%%1936`",
+          "CrowdStrike": "Enable 'Suspicious Token Activity' and 'Privilege Escalation via Token Manipulation'",
+          "Microsoft Defender": "Enable Defender Exploit Guard's exploit protection features",
+          "Elastic": "Detection rule: 'Potential Privilege Escalation via Service Account'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PRIV-003",
+      "name": "Sudo Rights Exploitation on Linux",
+      "description": "Exploits misconfigured sudo rules (e.g., NOPASSWD, ALL=(ALL)) or vulnerable sudo versions to escalate from a regular user to root on Linux systems.",
+      "mitre_technique": "T1548.003",
+      "mitre_technique_name": "Abuse Elevation Control Mechanism: Sudo and Sudo Caching",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["sudo -l executed by non-admin user", "sudo su -", "Shell spawned with uid=0"],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 55},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Successful sudo to root for non-privileged user (auth.log)", "effectiveness": 80},
+        "edr": {"rule": "Process escalated to root from non-root context", "effectiveness": 70},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Audit sudoers file for overly permissive rules",
+          "Remove NOPASSWD from sudoers where not strictly required",
+          "Enable PAM logging for all sudo executions"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=linux_secure sudo | regex _raw='COMMAND=/bin/(bash|sh|su)'`",
+          "CrowdStrike": "Enable Linux privilege escalation detection for sudo abuse",
+          "OSSEC/Wazuh": "Rule 5402: Audit sudo command execution from unexpected users",
+          "Elastic": "Detection rule: 'Sudoers File Modification'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PRIV-004",
+      "name": "Kernel Exploit for Local Privilege Escalation",
+      "description": "Exploits an unpatched kernel vulnerability (e.g., CVE-2021-3493, DirtyPipe, PwnKit) to escalate from unprivileged user to root/SYSTEM on the local system.",
+      "mitre_technique": "T1068",
+      "mitre_technique_name": "Exploitation for Privilege Escalation",
+      "severity": "critical",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".elf", ".exe"],
+        "network": [],
+        "process": ["Exploit binary executed from /tmp or user home", "Process suddenly gaining uid=0"],
+        "registry": [],
+        "event_ids": [4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "exploit_prevention", "effectiveness": 60},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Unexpected root/SYSTEM process spawned by non-privileged parent", "effectiveness": 65},
+        "edr": {"rule": "Kernel exploit shellcode or process escalation detected", "effectiveness": 75},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Apply kernel patches immediately (maintain patch SLA < 30 days for critical)",
+          "Enable SELinux/AppArmor to restrict exploit payloads",
+          "Monitor execution from /tmp with noexec mount option"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=auditd type=SYSCALL uid=1000 euid=0` (non-root becoming root)",
+          "CrowdStrike": "Enable 'Exploit Detection' and 'Kernel Exploit Protection' in prevention policies",
+          "Microsoft Defender": "Enable Exploit Protection and Memory Integrity in Windows Security Center",
+          "Elastic": "Detection rule: 'Unusual Process With Root Permissions'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PRIV-005",
+      "name": "Service Binary Path Hijacking",
+      "description": "Modifies the binary path of an existing Windows service (with weak ACLs) to point to a malicious executable. When the service starts, the malicious binary runs as SYSTEM.",
+      "mitre_technique": "T1574.010",
+      "mitre_technique_name": "Hijack Execution Flow: Services File Permissions Weakness",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".exe"],
+        "network": [],
+        "process": ["sc.exe config", "services.exe spawning binary from non-standard path"],
+        "registry": ["HKLM\\SYSTEM\\CurrentControlSet\\Services\\<service>\\ImagePath"],
+        "event_ids": [7045, 7040, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Service configuration change modifying ImagePath to non-standard path", "effectiveness": 80},
+        "edr": {"rule": "Service binary path modification detected", "effectiveness": 80},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Audit service ACLs using accesschk.exe from SysInternals",
+          "Fix permissive ACLs on service binaries and directories",
+          "Monitor service configuration changes (registry and SC events)"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=7040 | where ParamTwo != original_path`",
+          "CrowdStrike": "Enable 'Service Binary Hijacking' detection",
+          "Microsoft Defender": "Use Defender Vulnerability Management to identify services with weak ACLs",
+          "Elastic": "Detection rule: 'Windows Service Execution in Unusual Directory'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-PRIV-006",
+      "name": "Group Policy Preferences Password Extraction",
+      "description": "Retrieves plaintext or weakly encrypted credentials stored in Group Policy Preferences XML files in SYSVOL. The AES encryption key is publicly known, allowing decryption by any domain user.",
+      "mitre_technique": "T1552.006",
+      "mitre_technique_name": "Unsecured Credentials: Group Policy Preferences",
+      "severity": "high",
+      "kill_chain_phase": "exploitation",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".xml"],
+        "network": ["SMB access to SYSVOL share"],
+        "process": ["PowerShell Get-GPPPassword", "Access to \\\\domain\\SYSVOL\\...\\Groups.xml"],
+        "registry": [],
+        "event_ids": [5140, 4663]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Access to SYSVOL Groups.xml files by non-admin user", "effectiveness": 70},
+        "edr": {"rule": "PowerShell Get-GPPPassword execution", "effectiveness": 75},
+        "ndr": {"rule": "SMB access to SYSVOL from unusual host", "effectiveness": 55}
+      },
+      "remediation": {
+        "immediate": [
+          "Run Microsoft KB2962486 to prevent future GPP password storage",
+          "Immediately delete existing Groups.xml files containing cpassword",
+          "Rotate any credentials stored in GPP"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=5140 ShareName=*SYSVOL* | where RelativeTargetName LIKE '%Groups.xml%'`",
+          "CrowdStrike": "Enable 'GPP Password Retrieval' detection indicator",
+          "Microsoft Defender for Identity": "Alert on SYSVOL enumeration activity",
+          "Elastic": "Detection rule: 'GPO Scheduled Task or Service Configuration File Persistence'"
+        }
+      }
+    }
+  ]
+}

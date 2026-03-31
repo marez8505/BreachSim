@@ -1,0 +1,254 @@
+{
+  "tactic": "Impact",
+  "tactic_id": "TA0040",
+  "attacks": [
+    {
+      "id": "BSIM-IMP-001",
+      "name": "Ransomware File Encryption (LockBit-style)",
+      "description": "Encrypts user and business files using AES-256 + RSA-2048 hybrid encryption. Drops ransom note in every directory. Deletes Volume Shadow Copies to prevent recovery.",
+      "mitre_technique": "T1486",
+      "mitre_technique_name": "Data Encrypted for Impact",
+      "severity": "critical",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [".locked", ".lockbit", ".encrypted"],
+        "network": ["C2 communication for key exchange"],
+        "process": ["Mass file modification/rename across all directories", "vssadmin.exe delete shadows", "wbadmin delete catalog"],
+        "registry": [],
+        "event_ids": [4663, 4660, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": "attachment_sandbox", "effectiveness": 80},
+        "firewall": {"capability": "threat_prevention", "effectiveness": 55},
+        "endpoint_av": {"capability": "ransomware_protection", "effectiveness": 85},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Mass file modification/rename events in short time window", "effectiveness": 80},
+        "edr": {"rule": "Ransomware encryption behavior detected", "effectiveness": 92},
+        "ndr": {"rule": "C2 beacon immediately before mass file modification", "effectiveness": 65}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable CrowdStrike Falcon's 'Ransomware Prevention' in block mode",
+          "Protect Volume Shadow Copies — block vssadmin/wbadmin from user processes",
+          "Maintain offline backups (3-2-1 rule) tested regularly",
+          "Enable Windows Controlled Folder Access to protect key directories"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4663 | bucket _time span=10s | stats count, dc(ObjectName) as files by SubjectUserName | where files > 50`",
+          "CrowdStrike": "Enable 'Ransomware Protection' and 'Shadow Copy Deletion' prevention — highest priority",
+          "Microsoft Defender": "Enable Controlled Folder Access + ASR rule 'Block processes from deleting shadow copies'",
+          "SentinelOne": "Enable 'Rollback' capability for ransomware recovery + prevention policies"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IMP-002",
+      "name": "Volume Shadow Copy Deletion",
+      "description": "Deletes Windows Volume Shadow Copies (VSS) using vssadmin.exe, wbadmin.exe, or bcdedit.exe to prevent ransomware victims from restoring files from local backups.",
+      "mitre_technique": "T1490",
+      "mitre_technique_name": "Inhibit System Recovery",
+      "severity": "critical",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["vssadmin.exe delete shadows /all /quiet", "wbadmin.exe DELETE SYSTEMSTATEBACKUP", "bcdedit.exe /set {default} recoveryenabled No"],
+        "registry": [],
+        "event_ids": [4688, 1]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "ransomware_protection", "effectiveness": 80},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "vssadmin.exe delete shadows execution (EventID 4688)", "effectiveness": 90},
+        "edr": {"rule": "Shadow copy deletion commands from non-admin context", "effectiveness": 92},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Alert on vssadmin delete shadows as highest priority incident",
+          "Block vssadmin.exe from user processes via AppLocker",
+          "Implement immutable cloud/offsite backups as primary recovery strategy"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=1 Image=*vssadmin.exe* CommandLine=*delete*shadows*` — P1 Critical",
+          "CrowdStrike": "Enable 'Shadow Copy Deletion' prevention — blocks ALL vssadmin delete commands",
+          "Microsoft Defender": "ASR rule: 'Block process creations originating from PSExec and WMI commands' catches ransomware precursors",
+          "Carbon Black": "Block vssadmin.exe with delete parameter from all non-SYSTEM users"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IMP-003",
+      "name": "Service Disruption via Service Stop",
+      "description": "Stops critical business services (SQL Server, IIS, Exchange, SAP) to disrupt operations. Often used by ransomware operators before encryption to release file locks.",
+      "mitre_technique": "T1489",
+      "mitre_technique_name": "Service Stop",
+      "severity": "high",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["net stop", "sc stop <service>", "Stop-Service PowerShell", "taskkill /f /im sqlservr.exe"],
+        "registry": [],
+        "event_ids": [7036, 7040, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Critical service stopped unexpectedly (EventID 7036) during business hours", "effectiveness": 80},
+        "edr": {"rule": "Service stop command for critical services from non-admin process", "effectiveness": 80},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Alert on critical service stop events (7036) for SQL, IIS, Exchange immediately",
+          "Restrict service stop permissions to privileged service accounts only",
+          "Configure service recovery actions (automatic restart on failure)"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=7036 Message=*stopped* | where ServiceName IN (mssqlserver, w3svc, MSExchange*)`",
+          "CrowdStrike": "Enable 'Service Disruption' detection for ransomware precursor activity",
+          "Pagerduty/OpsGenie": "Alert integration with service monitoring for critical service failures",
+          "Microsoft Defender": "Detect service stop in context of ransomware kill chain"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IMP-004",
+      "name": "System Shutdown/Reboot for Disruption",
+      "description": "Forces system shutdown or reboot to disrupt operations, complete a malicious boot record modification, or trigger boot-time encryption (as used by Petya/NotPetya).",
+      "mitre_technique": "T1529",
+      "mitre_technique_name": "System Shutdown/Reboot",
+      "severity": "high",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["shutdown.exe /r /f", "Restart-Computer -Force", "wmic computersystem call shutdown"],
+        "registry": [],
+        "event_ids": [1074, 6008, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 55},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "System shutdown initiated by non-SYSTEM user process (EventID 1074)", "effectiveness": 80},
+        "edr": {"rule": "Shutdown/reboot command from unexpected process context", "effectiveness": 75},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Alert on EventID 1074 (shutdown initiated) — investigate immediately",
+          "Restrict shutdown/reboot permissions via Group Policy",
+          "Monitor for mass shutdown commands across multiple systems"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=1074 | where ProcessName NOT IN (allowed_reboot_processes)`",
+          "CrowdStrike": "Enable 'Forced System Reboot/Shutdown' detection",
+          "Microsoft Defender": "Create custom detection for unexpected shutdown.exe execution",
+          "Carbon Black": "Watchlist: shutdown.exe or wmic computersystem call shutdown by non-admin"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IMP-005",
+      "name": "Data Destruction via Disk Wiping (NotPetya-style)",
+      "description": "Overwrites the MBR and encrypts the MFT to render the disk unreadable, making data recovery impossible without targeted forensic capabilities. Used by destructive malware like NotPetya and Shamoon.",
+      "mitre_technique": "T1561.002",
+      "mitre_technique_name": "Disk Wipe: Disk Structure Wipe",
+      "severity": "critical",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "endpoint",
+      "indicators": {
+        "file_types": [],
+        "network": [],
+        "process": ["Process accessing raw disk device (\\\\.\\PhysicalDrive0)", "MBR overwrite", "MFT encryption"],
+        "registry": [],
+        "event_ids": [4688, 1, 9]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "ransomware_protection", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Process accessing raw disk device path (Sysmon EventID 9)", "effectiveness": 70},
+        "edr": {"rule": "MBR/disk wiper behavior detected", "effectiveness": 80},
+        "ndr": {"rule": null, "effectiveness": 0}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Secure Boot + Measured Boot with TPM",
+          "Monitor raw disk access (Sysmon EventID 9) as critical alert",
+          "Maintain offline system images for rapid rebuild capability"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=Sysmon EventCode=9 Device=*PhysicalDrive*` — P1 Critical",
+          "CrowdStrike": "Enable 'Disk Wiper Protection' — highest severity prevention",
+          "SentinelOne": "Enable 'Disk Wipe Prevention' and Static AI for destructive malware",
+          "Microsoft Defender": "Enable Tamper Protection and Defender for Endpoint disk integrity monitoring"
+        }
+      }
+    },
+    {
+      "id": "BSIM-IMP-006",
+      "name": "Website Defacement via Web Shell",
+      "description": "Attacker uploads a web shell to a vulnerable web server and uses it to modify the web application's content for defacement, causing reputational damage.",
+      "mitre_technique": "T1491.001",
+      "mitre_technique_name": "Defacement: Internal Defacement",
+      "severity": "medium",
+      "kill_chain_phase": "actions_on_objectives",
+      "attack_vector": "web",
+      "indicators": {
+        "file_types": [".php", ".aspx", ".jsp"],
+        "network": ["Web shell commands via HTTP POST", "File uploads to web-accessible directories"],
+        "process": ["Web server process spawning cmd.exe", "File writes to web root directory"],
+        "registry": [],
+        "event_ids": [4688, 1, 11]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": "file_scanning", "effectiveness": 70},
+        "waf": {"capability": "web_shell_detection", "effectiveness": 85}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Web server process spawning cmd.exe or powershell.exe", "effectiveness": 85},
+        "edr": {"rule": "Web shell file created in web root or web server spawning shell", "effectiveness": 85},
+        "ndr": {"rule": "Web shell HTTP request patterns (cmd=, exec=, system= in POST)", "effectiveness": 75}
+      },
+      "remediation": {
+        "immediate": [
+          "Deploy WAF with web shell detection signatures",
+          "Alert on web server process spawning cmd.exe",
+          "Implement read-only web root filesystem mounts",
+          "Apply file integrity monitoring to web application directories"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog:Sysmon EventCode=1 ParentImage=*w3wp.exe* OR *httpd* Image=*cmd.exe* OR *powershell*`",
+          "Palo Alto": "Enable WAF web shell detection signatures in Threat Prevention profile",
+          "CrowdStrike": "Enable 'Web Shell Execution' detection for web server processes",
+          "ModSecurity": "Enable CRS rules 9000+ for web shell detection"
+        }
+      }
+    }
+  ]
+}

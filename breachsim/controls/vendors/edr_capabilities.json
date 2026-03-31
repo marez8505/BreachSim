@@ -1,0 +1,83 @@
+{
+  "edr_vendors": {
+    "CrowdStrike": {
+      "product": "Falcon Insight",
+      "capabilities": {
+        "process_monitoring": 0.95,
+        "behavioral_detection": 0.93,
+        "ml_detection": 0.90,
+        "exploit_prevention": 0.90,
+        "ransomware_protection": 0.95,
+        "credential_protection": 0.85,
+        "rootkit_detection": 0.80,
+        "lolbin_blocking": 0.80,
+        "amsi_protection": 0.85,
+        "tamper_protection": 0.95,
+        "device_control": 0.90,
+        "file_integrity_monitoring": 0.85,
+        "registry_protection": 0.85,
+        "macro_blocking": 0.85,
+        "behavior_blocking": 0.90,
+        "script_blocking": 0.80,
+        "network_protection": 0.75
+      },
+      "gartner_mr_position": "Leader",
+      "mitre_evaluation_score": 0.94
+    },
+    "SentinelOne": {
+      "product": "Singularity Platform",
+      "capabilities": {
+        "process_monitoring": 0.93,
+        "behavioral_detection": 0.90,
+        "ml_detection": 0.92,
+        "exploit_prevention": 0.88,
+        "ransomware_protection": 0.95,
+        "credential_protection": 0.80,
+        "rootkit_detection": 0.82,
+        "lolbin_blocking": 0.75,
+        "amsi_protection": 0.80,
+        "tamper_protection": 0.90,
+        "device_control": 0.85,
+        "behavior_blocking": 0.88,
+        "script_blocking": 0.78
+      },
+      "gartner_mr_position": "Leader",
+      "mitre_evaluation_score": 0.92
+    },
+    "Microsoft Defender": {
+      "product": "Microsoft Defender for Endpoint",
+      "capabilities": {
+        "process_monitoring": 0.85,
+        "behavioral_detection": 0.82,
+        "ml_detection": 0.80,
+        "exploit_prevention": 0.80,
+        "ransomware_protection": 0.78,
+        "credential_protection": 0.88,
+        "rootkit_detection": 0.70,
+        "lolbin_blocking": 0.70,
+        "amsi_protection": 0.90,
+        "tamper_protection": 0.85,
+        "device_control": 0.80,
+        "behavior_blocking": 0.78,
+        "script_blocking": 0.80
+      },
+      "gartner_mr_position": "Leader",
+      "mitre_evaluation_score": 0.85
+    },
+    "Carbon Black": {
+      "product": "VMware Carbon Black Cloud",
+      "capabilities": {
+        "process_monitoring": 0.88,
+        "behavioral_detection": 0.82,
+        "ml_detection": 0.78,
+        "exploit_prevention": 0.75,
+        "ransomware_protection": 0.78,
+        "credential_protection": 0.72,
+        "behavior_blocking": 0.78,
+        "script_blocking": 0.70
+      },
+      "gartner_mr_position": "Visionary",
+      "mitre_evaluation_score": 0.80
+    }
+  }
+}

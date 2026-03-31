@@ -1,0 +1,53 @@
+{
+  "profile_name": "Federal Hardened",
+  "profile_id": "FED-HARD",
+  "description": "Federal/DoD agency with full security stack, STIG compliance, zero trust architecture, and continuous monitoring. Represents best-in-class security posture.",
+  "controls": {
+    "firewall": {
+      "vendor": "Palo Alto",
+      "model": "PA-7080 (NGFW)",
+      "capabilities": ["stateful_inspection", "ips", "url_filtering", "ssl_decryption", "threat_prevention", "wildfire", "dns_filtering", "geo_blocking", "application_control"],
+      "enabled_features": ["ips", "url_filtering", "threat_prevention", "wildfire", "dns_filtering", "ssl_decryption", "geo_blocking"],
+      "effectiveness_modifier": 1.0
+    },
+    "siem": {
+      "vendor": "Elastic",
+      "product": "Elastic SIEM (SIEM on top of ELK)",
+      "capabilities": ["log_collection", "correlation_rules", "notable_events", "risk_based_alerting", "ueba", "threat_hunting"],
+      "custom_rules": 300,
+      "log_sources_configured": 50,
+      "effectiveness_modifier": 0.95
+    },
+    "edr": {
+      "vendor": "CrowdStrike",
+      "product": "Falcon Complete (MDR)",
+      "capabilities": ["process_monitoring", "behavioral_detection", "ml_detection", "response_actions", "exploit_prevention", "ransomware_protection", "credential_protection", "rootkit_detection", "lolbin_blocking"],
+      "prevention_mode": true,
+      "effectiveness_modifier": 1.0
+    },
+    "email_gateway": {
+      "vendor": "Proofpoint",
+      "product": "Email Protection Advanced",
+      "capabilities": ["attachment_sandbox", "url_rewriting", "impersonation_detection", "dmarc_enforcement", "outbound_filtering", "archive_scanning"],
+      "effectiveness_modifier": 0.95
+    },
+    "waf": {
+      "vendor": "F5",
+      "product": "Advanced WAF (AWAF)",
+      "capabilities": ["sql_injection_detection", "xss_prevention", "virtual_patching", "web_shell_detection", "bot_management", "l7_ddos"],
+      "effectiveness_modifier": 0.92
+    },
+    "ndr": {
+      "vendor": "Cisco",
+      "product": "Cisco Secure Network Analytics (Stealthwatch)",
+      "capabilities": ["behavioral_ai", "c2_detection", "lateral_movement_detection", "anomaly_detection", "encrypted_traffic_analysis"],
+      "effectiveness_modifier": 0.88
+    },
+    "endpoint_av": {
+      "vendor": "CrowdStrike",
+      "product": "Falcon Prevent (NG-AV + MDR)",
+      "capabilities": ["signature_detection", "ml_detection", "behavior_blocking", "exploit_prevention", "macro_blocking", "ransomware_protection", "amsi_protection", "tamper_protection", "device_control", "file_integrity_monitoring", "registry_protection"],
+      "effectiveness_modifier": 1.0
+    }
+  }
+}

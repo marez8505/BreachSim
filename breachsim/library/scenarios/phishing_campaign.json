@@ -1,0 +1,74 @@
+{
+  "scenario_id": "BSIM-SCN-004",
+  "name": "Phishing Campaign",
+  "description": "Business Email Compromise (BEC) attack starting with a spearphishing credential harvest, moving to mailbox compromise, establishing persistence via forwarding rules, and culminating in a wire transfer fraud attempt.",
+  "threat_actor": "Scattered Spider / UNC3944 (Simulated)",
+  "estimated_dwell_time_hours": 48,
+  "kill_chain_stages": [
+    {
+      "stage": 1,
+      "phase": "Initial Access",
+      "attack_id": "BSIM-IA-002",
+      "description": "Targeted spearphishing email to CFO and Finance team with link to convincing Microsoft 365 login page",
+      "stage_label": "Credential Harvesting Phish",
+      "stop_condition": "Email gateway URL sandbox or ATP blocks phishing link",
+      "success_condition": "Finance employee submits credentials to fake M365 portal"
+    },
+    {
+      "stage": 2,
+      "phase": "Initial Access",
+      "attack_id": "BSIM-IA-004",
+      "description": "Uses harvested credentials to log into Microsoft 365 from attacker-controlled IP",
+      "stage_label": "Account Compromise",
+      "stop_condition": "MFA prevents login; impossible travel detection fires",
+      "success_condition": "Successful O365 login from attacker IP"
+    },
+    {
+      "stage": 3,
+      "phase": "Discovery",
+      "attack_id": "BSIM-DISC-004",
+      "description": "Searches inbox and SharePoint for finance documents, vendor contracts, wire transfer templates",
+      "stage_label": "Email and Document Recon",
+      "stop_condition": "CASB or Defender for Cloud Apps detects abnormal search patterns",
+      "success_condition": "Wire transfer process and vendor bank details identified"
+    },
+    {
+      "stage": 4,
+      "phase": "Collection",
+      "attack_id": "BSIM-COL-001",
+      "description": "Exports historical finance emails and wire transfer communications via Exchange PowerShell",
+      "stage_label": "Email Collection",
+      "stop_condition": "Exchange audit log alert on mailbox export by non-admin",
+      "success_condition": "Finance communication history collected for social engineering"
+    },
+    {
+      "stage": 5,
+      "phase": "Persistence",
+      "attack_id": "BSIM-PE-007",
+      "description": "Creates inbox forwarding rules to silently forward all emails to attacker's mailbox",
+      "stage_label": "Email Forwarding Rules",
+      "stop_condition": "M365 Defender alert on forwarding rule to external domain",
+      "success_condition": "All incoming emails silently forwarded to attacker"
+    },
+    {
+      "stage": 6,
+      "phase": "Exfiltration",
+      "attack_id": "BSIM-EXF-004",
+      "description": "Uses auto-forwarding rule as persistent intelligence collection channel",
+      "stage_label": "Ongoing Email Exfiltration",
+      "stop_condition": "Email gateway blocks external forwarding; O365 alert fires",
+      "success_condition": "Real-time visibility into finance operations for BEC"
+    }
+  ],
+  "estimated_business_impact": {
+    "affected_systems": "Microsoft 365, Finance email accounts, SharePoint",
+    "data_at_risk": "Financial data, vendor contracts, wire transfer credentials",
+    "financial_loss": "$500K - $5M+ per successful BEC wire transfer",
+    "estimated_cost": "Direct wire transfer fraud + investigation + recovery"
+  },
+  "mitre_tactics_covered": ["TA0001", "TA0007", "TA0009", "TA0003", "TA0010"],
+  "references": [
+    "FBI IC3 BEC Report 2023 — $2.9B in losses",
+    "CISA Advisory AA23-040A — BEC Tactics"
+  ]
+}

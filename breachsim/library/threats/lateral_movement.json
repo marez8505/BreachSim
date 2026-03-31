@@ -1,0 +1,252 @@
+{
+  "tactic": "Lateral Movement",
+  "tactic_id": "TA0008",
+  "attacks": [
+    {
+      "id": "BSIM-LM-001",
+      "name": "Pass-the-Hash with NTLM Authentication",
+      "description": "Uses a captured NTLM hash to authenticate to remote systems without knowing the plaintext password. Tools like Mimikatz Pass-the-Hash or Impacket psexec.py use this technique.",
+      "mitre_technique": "T1550.002",
+      "mitre_technique_name": "Use Alternate Authentication Material: Pass the Hash",
+      "severity": "critical",
+      "kill_chain_phase": "lateral_movement",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["NTLM authentication from host that doesn't normally connect to target", "Pass-the-hash tooling on network"],
+        "process": ["sekurlsa::pth in Mimikatz", "Impacket wmiexec/psexec"],
+        "registry": [],
+        "event_ids": [4624, 4648]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 50},
+        "endpoint_av": {"capability": "credential_protection", "effectiveness": 65},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Logon Type 9 (New Credentials) or Type 3 from unexpected source (EventID 4624)", "effectiveness": 75},
+        "edr": {"rule": "Pass-the-Hash execution pattern from Mimikatz or Impacket", "effectiveness": 85},
+        "ndr": {"rule": "NTLM authentication to new host from compromised workstation", "effectiveness": 70}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable Windows Credential Guard to protect NTLM hashes in memory",
+          "Disable NTLM authentication where Kerberos can be used instead",
+          "Implement network segmentation to limit lateral movement paths"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4624 LogonType=9 | where src_ip NOT IN (trusted_admin_hosts)`",
+          "CrowdStrike": "Enable 'Pass-the-Hash' detection in Identity Protection module",
+          "Microsoft Defender": "Enable Credential Guard via Group Policy or Intune",
+          "Elastic": "Detection rule: 'NTLM Credentials Theft via Overpass the Hash'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-LM-002",
+      "name": "Remote Desktop Protocol Lateral Movement",
+      "description": "Uses captured credentials to authenticate via RDP to internal servers or workstations, enabling graphical interactive access to move laterally through the environment.",
+      "mitre_technique": "T1021.001",
+      "mitre_technique_name": "Remote Services: Remote Desktop Protocol",
+      "severity": "high",
+      "kill_chain_phase": "lateral_movement",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["RDP connection (TCP/3389) from workstation to server", "mstsc.exe initiated connections"],
+        "process": ["mstsc.exe /v:target", "tscon.exe for session hijacking"],
+        "registry": [],
+        "event_ids": [4624, 4648, 4778, 4779, 1149]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 70},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "RDP connection from workstation to workstation or server (E-W movement)", "effectiveness": 80},
+        "edr": {"rule": "RDP tool execution followed by successful authentication", "effectiveness": 75},
+        "ndr": {"rule": "TCP/3389 east-west internal traffic from unexpected source", "effectiveness": 85}
+      },
+      "remediation": {
+        "immediate": [
+          "Block workstation-to-workstation RDP via firewall policy",
+          "Use jump server/PAM solution for administrative RDP access",
+          "Require MFA for all RDP connections"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4624 LogonType=10 | where src_ip NOT IN (jump_servers, mgmt_ips)`",
+          "Palo Alto": "Create micro-segmentation rule blocking RDP between endpoint subnets",
+          "CrowdStrike": "Enable 'RDP-Based Lateral Movement' detection",
+          "Microsoft Defender": "Enable Attack Surface Reduction: 'Block RDP connections from untrusted hosts'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-LM-003",
+      "name": "SMB/PsExec for Remote Command Execution",
+      "description": "Uses PsExec or SMB-based remote execution to run commands on remote systems by creating a service binary over the network share (ADMIN$). Commonly used in ransomware deployment.",
+      "mitre_technique": "T1021.002",
+      "mitre_technique_name": "Remote Services: SMB/Windows Admin Shares",
+      "severity": "high",
+      "kill_chain_phase": "lateral_movement",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [".exe"],
+        "network": ["SMB connection to ADMIN$ share", "Service creation over network"],
+        "process": ["psexec.exe /accepteula", "Impacket psexec.py", "services.exe creating PSEXESVC"],
+        "registry": [],
+        "event_ids": [7045, 4624, 5140]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 65},
+        "endpoint_av": {"capability": "behavior_blocking", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "New service installed over network (EventID 7045) from remote SMB", "effectiveness": 85},
+        "edr": {"rule": "SMB lateral movement via service creation", "effectiveness": 85},
+        "ndr": {"rule": "SMB ADMIN$ share access with service installation", "effectiveness": 80}
+      },
+      "remediation": {
+        "immediate": [
+          "Disable Admin shares (ADMIN$, C$) where not required",
+          "Restrict SMB access between workstations via firewall",
+          "Require signed SMB (SMB signing mandatory)"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=7045 | join by ComputerName [search EventCode=5140 ShareName=*ADMIN$]`",
+          "Palo Alto": "Block SMB (TCP/445) east-west traffic between endpoint subnets",
+          "CrowdStrike": "Enable 'PsExec Lateral Movement' and 'SMB Lateral Movement' detections",
+          "Microsoft Defender": "Alert on ADMIN$ share access from workstation IP addresses"
+        }
+      }
+    },
+    {
+      "id": "BSIM-LM-004",
+      "name": "Pass-the-Ticket — Golden Ticket Attack",
+      "description": "Forges a Kerberos TGT using the KRBTGT account hash (obtained via DCSync). The golden ticket is valid for 10 years by default, granting access to any resource in the domain.",
+      "mitre_technique": "T1558.001",
+      "mitre_technique_name": "Steal or Forge Kerberos Tickets: Golden Ticket",
+      "severity": "critical",
+      "kill_chain_phase": "lateral_movement",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [],
+        "network": ["Kerberos TGT with abnormal PAC or ticket lifetime", "Kerberos authentication from host not joined to domain"],
+        "process": ["mimikatz.exe kerberos::golden", "Rubeus.exe golden"],
+        "registry": [],
+        "event_ids": [4768, 4769, 4770]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": null, "effectiveness": 0},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Kerberos ticket with lifetime > 10 hours or account not in PAC", "effectiveness": 70},
+        "edr": {"rule": "Golden Ticket generation tool execution", "effectiveness": 75},
+        "ndr": {"rule": "Kerberos TGT anomalies (abnormal encryption or PAC)", "effectiveness": 65}
+      },
+      "remediation": {
+        "immediate": [
+          "Rotate KRBTGT password TWICE (required to invalidate all existing golden tickets)",
+          "Enable 'Protected Users' security group for privileged accounts",
+          "Monitor for Kerberos tickets with anomalous characteristics"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=4769 | eval ticket_age=(_time - TicketIssueTime) | where ticket_age > 36000`",
+          "Microsoft Defender for Identity": "Built-in 'Golden ticket activity' detection — highest confidence",
+          "CrowdStrike": "Enable 'Golden Ticket' detection in Identity Protection",
+          "Elastic": "Detection rule: 'Potential Golden Ticket Forgery Activity'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-LM-005",
+      "name": "SSH Lateral Movement with Key-Based Auth",
+      "description": "Uses SSH private keys discovered on a compromised Linux system to authenticate to other systems in the environment, enabling silent lateral movement between servers.",
+      "mitre_technique": "T1021.004",
+      "mitre_technique_name": "Remote Services: SSH",
+      "severity": "high",
+      "kill_chain_phase": "lateral_movement",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [".pem", ".key", ".ppk"],
+        "network": ["SSH connection from workstation to server", "SSH key authentication from new source"],
+        "process": ["ssh -i key.pem user@host", "Private key files accessed"],
+        "registry": [],
+        "event_ids": []
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 65},
+        "endpoint_av": {"capability": null, "effectiveness": 0},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "SSH key authentication from new source IP (auth.log)", "effectiveness": 70},
+        "edr": {"rule": "SSH private key file access and subsequent connection", "effectiveness": 65},
+        "ndr": {"rule": "SSH connection from unexpected internal host", "effectiveness": 75}
+      },
+      "remediation": {
+        "immediate": [
+          "Inventory and rotate all SSH keys across infrastructure",
+          "Implement SSH certificate-based authentication with short-lived certs",
+          "Restrict SSH key-based auth in sshd_config where not required"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=linux_secure sshd Accepted publickey | stats count by src_ip, user | where src_ip NOT IN (known_admin_ips)`",
+          "CrowdStrike": "Enable Linux SSH lateral movement detection",
+          "Teleport": "Deploy Teleport for certificate-based SSH access with full session recording",
+          "Elastic": "Detection rule: 'SSH into GCP Linux Instances from Unknown Host'"
+        }
+      }
+    },
+    {
+      "id": "BSIM-LM-006",
+      "name": "Lateral Tool Transfer via SMB or HTTP",
+      "description": "Transfers attacker tools (Mimikatz, Cobalt Strike beacon, exploitation scripts) to newly compromised hosts via SMB file shares or HTTP download, enabling further attacks on each compromised system.",
+      "mitre_technique": "T1570",
+      "mitre_technique_name": "Lateral Tool Transfer",
+      "severity": "high",
+      "kill_chain_phase": "lateral_movement",
+      "attack_vector": "network",
+      "indicators": {
+        "file_types": [".exe", ".dll", ".ps1", ".bat"],
+        "network": ["SMB file transfer to ADMIN$ or C$", "HTTP upload/download of tool binaries"],
+        "process": ["copy \\\\remote\\c$ tool.exe", "wget/curl from internal HTTP server"],
+        "registry": [],
+        "event_ids": [5140, 5145, 4688]
+      },
+      "prevention_controls": {
+        "email_gateway": {"capability": null, "effectiveness": 0},
+        "firewall": {"capability": "stateful_inspection", "effectiveness": 60},
+        "endpoint_av": {"capability": "file_scanning", "effectiveness": 70},
+        "waf": {"capability": null, "effectiveness": 0}
+      },
+      "detection_controls": {
+        "siem": {"rule": "Executable file written to remote system via SMB (EventID 5145)", "effectiveness": 75},
+        "edr": {"rule": "Executable file created via network path from external source", "effectiveness": 80},
+        "ndr": {"rule": "Binary file transfer between internal hosts", "effectiveness": 70}
+      },
+      "remediation": {
+        "immediate": [
+          "Enable object access auditing for file shares (EventID 5145)",
+          "Restrict SMB write access to administrative shares",
+          "Deploy DLP to detect executable file transfers"
+        ],
+        "vendor_specific": {
+          "Splunk": "Alert: `sourcetype=WinEventLog EventCode=5145 RelativeTargetName=*.exe OR *.dll | where AccessMask=0x2`",
+          "Palo Alto": "Enable file blocking profile for executables transferred over SMB/HTTP",
+          "CrowdStrike": "Enable 'Tool Transfer Detection' behavioral indicator",
+          "Elastic": "Detection rule: 'Lateral Tool Transfer via SMB'"
+        }
+      }
+    }
+  ]
+}

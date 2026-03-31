@@ -1,0 +1,84 @@
+{
+  "scenario_id": "BSIM-SCN-006",
+  "name": "Cloud Breach",
+  "description": "Cloud infrastructure attack starting with stolen AWS API keys exposed in a public repository, escalating IAM privileges, and exfiltrating data from S3 buckets while establishing persistent Lambda-based backdoor.",
+  "threat_actor": "TeamTNT / Scattered Spider (Cloud-Focused, Simulated)",
+  "estimated_dwell_time_hours": 96,
+  "kill_chain_stages": [
+    {
+      "stage": 1,
+      "phase": "Initial Access",
+      "attack_id": "BSIM-IA-004",
+      "description": "Discovers AWS API keys (access key + secret) committed to public GitHub repository via GitHub dorking",
+      "stage_label": "Stolen API Key — GitHub Exposure",
+      "stop_condition": "GitHub secret scanning or Trufflehog detects leaked keys",
+      "success_condition": "Valid AWS API keys obtained with IAM user permissions"
+    },
+    {
+      "stage": 2,
+      "phase": "Discovery",
+      "attack_id": "BSIM-DISC-005",
+      "description": "Enumerates AWS account resources: S3 buckets, EC2 instances, IAM roles, Lambda functions, RDS databases",
+      "stage_label": "Cloud Resource Enumeration",
+      "stop_condition": "CloudTrail alert on ListBuckets/DescribeInstances from new IP",
+      "success_condition": "Full inventory of cloud resources obtained"
+    },
+    {
+      "stage": 3,
+      "phase": "Privilege Escalation",
+      "attack_id": "BSIM-PRIV-004",
+      "description": "Exploits over-permissive IAM policy (iam:AttachRolePolicy + iam:PassRole) to escalate to AdministratorAccess",
+      "stage_label": "IAM Privilege Escalation",
+      "stop_condition": "AWS IAM Access Analyzer detects policy escalation",
+      "success_condition": "Full AdministratorAccess to AWS account obtained"
+    },
+    {
+      "stage": 4,
+      "phase": "Defense Evasion",
+      "attack_id": "BSIM-DE-002",
+      "description": "Disables CloudTrail logging in all regions to blind defenders",
+      "stage_label": "Disable CloudTrail Logging",
+      "stop_condition": "CloudTrail cannot be disabled if protected by SCP or organization trail",
+      "success_condition": "CloudTrail disabled — further actions not logged"
+    },
+    {
+      "stage": 5,
+      "phase": "Collection",
+      "attack_id": "BSIM-COL-006",
+      "description": "Enumerates and downloads all accessible S3 buckets containing sensitive data",
+      "stage_label": "S3 Data Collection",
+      "stop_condition": "S3 Object-level logging + GuardDuty detects mass download",
+      "success_condition": "All S3 bucket contents downloaded"
+    },
+    {
+      "stage": 6,
+      "phase": "Persistence",
+      "attack_id": "BSIM-PE-002",
+      "description": "Creates new IAM admin user and AWS Lambda backdoor function triggered on API calls",
+      "stage_label": "Lambda Backdoor Persistence",
+      "stop_condition": "AWS Config rule detects new IAM admin user creation",
+      "success_condition": "Persistent backdoor access via Lambda + new IAM user"
+    },
+    {
+      "stage": 7,
+      "phase": "Exfiltration",
+      "attack_id": "BSIM-EXF-002",
+      "description": "Syncs all collected data to attacker-controlled S3 bucket in different AWS account",
+      "stage_label": "Cross-Account S3 Exfiltration",
+      "stop_condition": "Macie detects cross-account S3 data transfer with PII",
+      "success_condition": "Data exfiltrated to attacker's cloud environment"
+    }
+  ],
+  "estimated_business_impact": {
+    "affected_systems": "All AWS cloud resources in account",
+    "data_at_risk": "All S3 data, RDS databases, secrets in SSM/Secrets Manager",
+    "recovery_time_without_detection": "Compromised infrastructure must be rebuilt from scratch",
+    "estimated_cost": "$5-20M (data breach notification, rebuilding cloud infra, regulatory fines)"
+  },
+  "mitre_tactics_covered": ["TA0001", "TA0007", "TA0004", "TA0005", "TA0009", "TA0003", "TA0010"],
+  "references": [
+    "CISA Cloud Security Technical Reference Architecture",
+    "AWS Well-Architected Framework — Security Pillar",
+    "Unit 42 TeamTNT Cloud Attack Analysis"
+  ]
+}
