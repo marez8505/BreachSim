@@ -83,6 +83,21 @@ class TestRemediationEngine:
             url = rec.get("mitre_mitigation_url", "")
             assert url.startswith("https://attack.mitre.org/techniques/")
 
+    def test_mitre_mitigation_url_uses_trusted_technique_id(self, remediation_engine):
+        attack = {
+            "id": "TEST-1",
+            "mitre_technique": "T1566.001",
+            "remediation": {},
+        }
+        gap = {
+            "attack_id": "TEST-1",
+            "mitre_technique": 'T1566.001"><script>alert(1)</script>',
+        }
+
+        rec = remediation_engine._build_recommendation(attack, gap, {}, None)
+
+        assert rec["mitre_mitigation_url"] == "https://attack.mitre.org/techniques/T1566/001/"
+
     def test_effort_levels_are_valid(self, remediation_engine, full_gap_analysis):
         gap_analysis, vendors = full_gap_analysis
         recs = remediation_engine.generate_recommendations(gap_analysis, vendors, top_n=10)

@@ -6,8 +6,20 @@ remediation guidance.
 """
 
 from typing import Dict, List, Optional, Any
+import re
 
 from breachsim.library.threat_library import ThreatLibrary
+
+
+_MITRE_TECHNIQUE_ID_RE = re.compile(r"^T\d{4,6}(?:\.\d{3})?$")
+
+
+def _mitre_technique_url(attack: Dict, gap: Dict) -> str:
+    """Build an ATT&CK URL only from the trusted technique ID in library data."""
+    technique_id = attack.get("mitre_technique", "")
+    if not isinstance(technique_id, str) or not _MITRE_TECHNIQUE_ID_RE.fullmatch(technique_id):
+        return "https://attack.mitre.org/"
+    return f"https://attack.mitre.org/techniques/{technique_id.replace('.', '/')}/"
 
 
 # Effort estimation heuristics
@@ -113,7 +125,7 @@ class RemediationEngine:
             "estimated_effort": effort,
             "immediate_actions": immediate,
             "vendor_specific_recommendations": matched_vendor_recs,
-            "mitre_mitigation_url": f"https://attack.mitre.org/techniques/{gap.get('mitre_technique', '').replace('.', '/')}/",
+            "mitre_mitigation_url": _mitre_technique_url(attack, gap),
         }
 
     def generate_summary_report(
